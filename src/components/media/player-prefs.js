@@ -4,17 +4,16 @@ import { RATES } from './native-controller.js';
 
 /**
  * ფლეიერის არჩევანი ვიდეოებს შორის და სესიებს შორის ინახება: `localStorage['mc-player']` =
- * `{ captions, sign, audioDescription, rate }`. ნაგულისხმევი — სუბტიტრები ჩართულია, აუდიოაღწერა
- * გამორთულია, სიჩქარე 1×. ხმა არ ინახება. `sign` მხოლოდ F7-ის native ფლეიერს ეხება (`/__kit`) —
+ * `{ sign, audioDescription, rate }`. ნაგულისხმევი — აუდიოაღწერა გამორთულია, სიჩქარე 1×. ხმა არ
+ * ინახება; ძველი ჩანაწერის `captions` (ამოღებული ფუნქცია) იგნორდება. `sign` მხოლოდ F7-ის native ფლეიერს ეხება (`/__kit`) —
  * YouTube-ის ვიდეოზე ჟესტური ენის ვერსია არ არის (B0) და ის იგნორდება.
  */
 export const PLAYER_STORAGE_KEY = 'mc-player';
 
-/** @typedef {{ captions: boolean, sign: boolean, audioDescription: boolean, rate: number }} PlayerPrefs */
+/** @typedef {{ sign: boolean, audioDescription: boolean, rate: number }} PlayerPrefs */
 
 /** @type {PlayerPrefs} */
 export const DEFAULT_PLAYER_PREFS = Object.freeze({
-  captions: true,
   sign: true,
   audioDescription: false,
   rate: 1,
@@ -35,7 +34,6 @@ export function parsePlayerPrefs(raw) {
         ? value[key]
         : DEFAULT_PLAYER_PREFS[/** @type {keyof PlayerPrefs} */ (key)];
     return {
-      captions: /** @type {boolean} */ (bool('captions')),
       sign: /** @type {boolean} */ (bool('sign')),
       audioDescription: /** @type {boolean} */ (bool('audioDescription')),
       rate: RATES.includes(value.rate) ? value.rate : 1,

@@ -1,4 +1,3 @@
-import { cueAt, parseCaptions } from '@/content/vtt.js';
 import { YOUTUBE_EMBED_ORIGIN } from '@/content/youtube.js';
 
 import { IDLE_STATE, clamp } from './native-controller.js';
@@ -11,10 +10,9 @@ import { IDLE_STATE, clamp } from './native-controller.js';
  * - iframe: `youtube-nocookie.com/embed/{id}` (`enablejsapi=1`, `controls=0`, `disablekb=1`,
  *   `fs=0`, `rel=0`, `playsinline=1`, `iv_load_policy=3`, `origin`), `title` = „ვიდეო: {სათაური}“,
  *   `tabindex="-1"` (მართვა სრულად ჩვენია — Tab iframe-ში არ შედის), Referer-ის პოლიტიკა
- *   `strict-origin-when-cross-origin` (YouTube RMF). YouTube-ის საკუთარი სუბტიტრი არ ირთვება
- *   (`cc_load_policy` არ გადაეცემა).
- * - დრო: `getCurrentTime()` ყოველ 250 ms-ში დაკვრისას — პროგრესი, ტრანსკრიპტის მიმდინარე სტრიქონი,
- *   სუბტიტრი (ჩვენი VTT, `cueAt`).
+ *   `strict-origin-when-cross-origin` (YouTube RMF). სუბტიტრი არ არის — არც ჩვენი (ფუნქცია
+ *   ამოღებულია, 2026-12-14), არც YouTube-ის (`cc_load_policy` არ გადაეცემა).
+ * - დრო: `getCurrentTime()` ყოველ 250 ms-ში დაკვრისას — პროგრესი.
  * - აუდიოაღწერა: ვერსიის გადართვა იმავე წამზე — დაკვრისას `loadVideoById`, პაუზისას
  *   `cueVideoById` (ავტოდაკვრის გარეშე).
  * - შეცდომა 2 / 5 / 100 / 101 / 150 ან API-ის ჩაუტვირთაობა → `unavailable`.
@@ -48,21 +46,12 @@ const YT_STATE = Object.freeze({
  * @property {string} [origin]                `window.location.origin`
  * @property {number} [fallbackDuration]      კონტენტის `duration` — `getDuration()`-მდე
  * @property {boolean} [autoStart]            facade-ის დაჭერა = მომხმარებლის ქმედება → `playVideo()`
- * @property {string | null} [captionSrc]     ჩვენი VTT (same-origin)
- * @property {(src: string) => Promise<string>} [fetchText]
  */
-
-/** @param {string} src */
-async function defaultFetchText(src) {
-  const response = await fetch(src, { credentials: 'same-origin' });
-  if (!response.ok) throw new Error(`vtt: ${response.status}`);
-  return response.text();
-}
 
 /**
  * @param {YouTubeOptions} options
  * @returns {import('./native-controller.js').PlaybackController & {
- *   attach(YT: any): void, fail(): void, setCues(cues: import('@/content/vtt.js').Cue[]): void
+ *   attach(YT: any): void, fail(): void
  * }}
  */
 export function createYouTubeController({
@@ -74,8 +63,6 @@ export function createYouTubeController({
   origin = typeof window === 'undefined' ? undefined : window.location.origin,
   fallbackDuration = 0,
   autoStart = false,
-  captionSrc = null,
-  fetchText = defaultFetchText,
 }) {
   /** @type {any} */
   let player = null;
@@ -95,19 +82,12 @@ export function createYouTubeController({
   /** @type {number | null} დრო, რომელიც API-მ ჯერ არ აიღო (დაწყებამდე seek, ვერსიის გადართვა) */
   let pendingStart = null;
   let lastTime = 0;
-  let captionsOn = false;
-  let captionsFailed = false;
-  /** @type {import('@/content/vtt.js').Cue[]} */
-  let cues = [];
-  let captionText = '';
   /** @type {ReturnType<typeof setInterval> | null} */
   let poll = null;
   /** @type {ReturnType<typeof setTimeout> | null} */
   let graceTimer = null;
   /** @type {Set<() => void>} */
   const listeners = new Set();
-  /** @type {Set<(text: string) => void>} */
-  const captionListeners = new Set();
 
   const currentId = () => (adOn && adId ? adId : videoId);
   /** ვიდეო (ან ახალი ვერსია) ჯერ არ დაკრულა — `seekTo` მას ჩართავდა, ამიტომ დრო ინახება. */
@@ -139,20 +119,12 @@ export function createYouTubeController({
     loading: !ready && !unavailable,
     unavailable,
     blocked,
-    captionsFailed,
   });
   let state = read();
 
-  const updateCaption = () => {
-    const next = captionsOn ? cueAt(cues, state.currentTime) : '';
-    if (next === captionText) return;
-    captionText = next;
-    captionListeners.forEach((listener) => listener(next));
-  };
   const emit = () => {
     if (destroyed) return;
     state = read();
-    updateCaption();
     listeners.forEach((listener) => listener());
   };
 
@@ -205,22 +177,6 @@ export function createYouTubeController({
     frame.classList.add('mc-player__iframe');
   };
 
-  const loadCaptions = () => {
-    if (!captionSrc) return;
-    fetchText(captionSrc).then(
-      (text) => {
-        const result = parseCaptions(text);
-        cues = result.ok ? result.cues : [];
-        captionsFailed = !result.ok;
-        emit();
-      },
-      () => {
-        captionsFailed = true;
-        emit();
-      },
-    );
-  };
-
   /** @type {Record<string, (event: { data: number }) => void>} */
   const events = {
     onReady: () => {
@@ -270,11 +226,6 @@ export function createYouTubeController({
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    onCaption(listener) {
-      captionListeners.add(listener);
-      listener(captionText);
-      return () => captionListeners.delete(listener);
-    },
     attach(YT) {
       if (destroyed || player) return;
       const host = document.createElement('div');
@@ -298,16 +249,11 @@ export function createYouTubeController({
         events,
       });
       decorateFrame();
-      loadCaptions();
       emit();
     },
     fail() {
       error = true;
       unavailable = true;
-      emit();
-    },
-    setCues(next) {
-      cues = next;
       emit();
     },
     async play() {
@@ -346,10 +292,6 @@ export function createYouTubeController({
       if (player && ready) player.setPlaybackRate(next);
       emit();
     },
-    setCaptions(on) {
-      captionsOn = on;
-      emit();
-    },
     setSignLanguage() {
       // YouTube-ის ვიდეოს ჟესტური ენის ვერსია არ აქვს (B0)
     },
@@ -380,7 +322,6 @@ export function createYouTubeController({
       }
       mount.replaceChildren();
       listeners.clear();
-      captionListeners.clear();
     },
   };
   return api;

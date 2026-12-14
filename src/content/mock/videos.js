@@ -3,17 +3,15 @@ import { slugify } from '../slug.js';
 import { tbilisi } from './helpers.js';
 
 /** @typedef {import('../model.js').Video} Video */
-/** @typedef {import('../model.js').TranscriptLine} TranscriptLine */
 /** @typedef {import('../taxonomy.js').VideoCategory} VideoCategory */
 
 /**
  * VideosPage / HomePage დაფების ექვსი ისტორია. ხანგრძლივობა დაფის `[04:30]`-ის მსგავსი
- * სინთეზური რიცხვია (წამებში), რომ ფლეიერის პროგრესი და ტრანსკრიპტი შემოწმდეს.
+ * სინთეზური რიცხვია (წამებში), რომ ფლეიერის პროგრესი შემოწმდეს.
  *
  * F10: წყარო — YouTube; რეალური id არ ვიცით, ამიტომ `[YouTube-ის id]` (ფორმატით არავალიდური →
  * ფლეიერი ჩანაცვლების ჩარჩოს ხატავს, ჩართვა `aria-disabled` + მიზეზი). კადრი YouTube-ისაა
  * (ორგანიზაცია YouTube Studio-ში ირჩევს — ფოტოს წესები იქაც ვრცელდება), ამიტომ `poster` აღარ არის.
- * სუბტიტრის ფაილი ჯერ არ არის (`src: null`, mock-ის წესი); `cues` / `end` ატვირთვისას ითვლება.
  * @type {{ title: string, slugFrom: string, excerpt: string, category: VideoCategory,
  *   role: string, duration: number, featured?: boolean }[]}
  */
@@ -72,51 +70,6 @@ const ENTRIES = [
 ];
 
 /**
- * ტრანსკრიპტი: საუბარი + ვიზუალური ინფორმაციის (აღწერის) სტრიქონები, თანაბრად განაწილებული.
- * @param {number} duration
- * @returns {TranscriptLine[]}
- */
-function transcript(duration) {
-  const step = Math.floor(duration / 6);
-  return [
-    {
-      start: 0,
-      kind: 'description',
-      text: '[აუდიოაღწერა: რა ჩანს პირველ კადრში — ადგილი, ადამიანი, მოქმედება.]',
-    },
-    {
-      start: 4,
-      kind: 'speech',
-      speaker: '[სახელი]',
-      text: '[პირველი ფრაზა — მონაწილის სიტყვები, ზუსტად ისე, როგორც ითქვა.]',
-    },
-    {
-      start: step * 2,
-      kind: 'speech',
-      speaker: '[სახელი]',
-      text: '[ტრანსკრიპტის ტექსტი — მონაწილის სიტყვები, დროის ნიშნულებით. აბზაცი 1–3 წინადადებაა, რომ კითხვისას თვალი არ დაიკარგოს.]',
-    },
-    {
-      start: step * 3,
-      kind: 'description',
-      text: '[აუდიოაღწერა: კადრში ჩანს სამუშაო მაგიდა და ორი ეკრანი.]',
-    },
-    {
-      start: step * 4,
-      kind: 'speech',
-      speaker: '[სახელი]',
-      text: '[ტრანსკრიპტის ტექსტი — რჩევა მათთვის, ვინც ახლა იწყებს, მონაწილის სიტყვებით.]',
-    },
-    {
-      start: step * 5,
-      kind: 'speech',
-      speaker: '[სახელი]',
-      text: '[ბოლო ფრაზა — ვიდეოს დასასრული.]',
-    },
-  ];
-}
-
-/**
  * @param {number} now
  * @returns {Video[]}
  */
@@ -133,7 +86,5 @@ export function createVideos(now) {
     publishedAt: tbilisi(now, -(3 + i * 11), '12:00'),
     featured: entry.featured === true,
     youtube: { id: '[YouTube-ის id]', adId: '[YouTube-ის id: აუდიოაღწერის ვერსია]' },
-    captions: [{ kind: 'captions', srclang: 'ka', label: 'ქართული', src: null, default: true }],
-    transcript: transcript(entry.duration),
   }));
 }

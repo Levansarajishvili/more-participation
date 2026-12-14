@@ -52,8 +52,11 @@ describe('საერთო მოდულები სუფთა Node-შ�
     expect(result.localized).toEqual({ title: 'Title', lang: 'en' });
     expect(result.error).toEqual({ code: 'validation', message: expect.stringMatching(/\S/) });
     expect(result.videoChecks).toEqual(
-      expect.arrayContaining(['youtubeMissing', 'captionsMissing']),
+      expect.arrayContaining(['youtubeMissing', 'audioDescriptionMissing']),
     );
+    // ვიდეოს სუბტიტრისა და ტრანსკრიპტის წესები ამოღებულია
+    expect(result.videoChecks).not.toContain('captionsMissing');
+    expect(result.videoChecks).not.toContain('transcriptMissing');
     expect(result.captions).toBe(true);
     expect(result.youtube).toBe('dQw4w9WgXcQ');
     expect(result.b6).toEqual({

@@ -11,7 +11,7 @@ import { createNativeController } from './native-controller.js';
  */
 
 /**
- * native წყარო: მთავარი `<video>` (ფაილები `sources`, სუბტიტრები `<track>`), ჟესტური ენის მეორე
+ * native წყარო (`/__kit`, ტესტები): მთავარი `<video>` (ფაილები `sources`), ჟესტური ენის მეორე
  * `<video>` (PiP — ქვედა მარჯვენა კუთხე, კადრის 25%) და აუდიოაღწერის `<audio>`. მართვის ღილაკები
  * ფლეიერისაა (`controls` ატრიბუტი არ არის), ავტოდაკვრა — არა, `preload="metadata"`.
  *
@@ -25,7 +25,6 @@ export default function NativeMedia({ video, onController, signVisible }) {
   const signRef = useRef(/** @type {HTMLVideoElement | null} */ (null));
   const audioRef = useRef(/** @type {HTMLAudioElement | null} */ (null));
   const sources = video.sources.filter((source) => source.src);
-  const captions = video.captions.filter((track) => track.src);
   const signSrc = video.signLanguage?.src ?? null;
   const adSrc = video.audioDescription?.src ?? null;
 
@@ -47,8 +46,7 @@ export default function NativeMedia({ video, onController, signVisible }) {
 
   return (
     <>
-      {/* სუბტიტრები მონაცემიდანაა (`captions`, ფაილის გარეშე — არცერთი) და overlay-ში იხატება */}
-      {/* eslint-disable-next-line jsx-a11y/media-has-caption -- <track> დინამიკურია (ქვემოთ) */}
+      {/* eslint-disable-next-line jsx-a11y/media-has-caption -- სუბტიტრების ფუნქცია ამოღებულია (2026-12-14, project-context §12) */}
       <video
         ref={videoRef}
         className="mc-player__video"
@@ -59,16 +57,6 @@ export default function NativeMedia({ video, onController, signVisible }) {
       >
         {sources.map((source) => (
           <source key={source.src} src={/** @type {string} */ (source.src)} type={source.type} />
-        ))}
-        {captions.map((track) => (
-          <track
-            key={`${track.srclang}-${track.src}`}
-            kind={track.kind}
-            srcLang={track.srclang}
-            label={track.label}
-            src={/** @type {string} */ (track.src)}
-            default={track.default}
-          />
         ))}
       </video>
       {signSrc && (
@@ -84,7 +72,7 @@ export default function NativeMedia({ video, onController, signVisible }) {
         />
       )}
       {adSrc && (
-        // eslint-disable-next-line jsx-a11y/media-has-caption -- აუდიოაღწერა თავადაა ალტერნატივა; ტექსტი ტრანსკრიპტშია
+        // eslint-disable-next-line jsx-a11y/media-has-caption -- აუდიოაღწერის ვერსია; სუბტიტრების ფუნქცია ამოღებულია
         <audio ref={audioRef} src={adSrc} preload="none" />
       )}
     </>

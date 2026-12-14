@@ -44,14 +44,15 @@ describe('ვიდეოები: სტრუქტურა', () => {
     expect(within(main).getByRole('heading', { level: 1 })).toHaveTextContent('ვიდეო-ისტორიები');
     expect(within(main).getByRole('heading', { level: 2, name: WEEKLY.title })).toBeInTheDocument();
     const player = within(main).getByRole('region', { name: `ვიდეოფლეიერი: ${WEEKLY.title}` });
-    // mock-ში ფაილი არ არის — ჩართვა მიუწვდომელია, ტრანსკრიპტი იკითხება
+    // mock-ში ფაილი არ არის — ჩართვა მიუწვდომელია; ტრანსკრიპტი ამოღებულია (ღილაკი და პანელი არ არის)
     expect(within(player).getByRole('button', { name: 'ჩართვა' })).toHaveAttribute(
       'aria-disabled',
       'true',
     );
-    expect(within(main).getByRole('region', { name: 'ტრანსკრიპტი' })).toBeVisible();
+    expect(within(main).queryByRole('region', { name: 'ტრანსკრიპტი' })).toBeNull();
+    expect(within(main).queryByRole('button', { name: 'ტრანსკრიპტი' })).toBeNull();
     expect(
-      within(main).getByText('ვიდეო თავისით არ ირთვება. ხმა და სუბტიტრები შენ მართავ.'),
+      within(main).getByText('ვიდეო თავისით არ ირთვება. ხმას შენ მართავ.'),
     ).toBeInTheDocument();
     expect(within(grid(main)).getAllByRole('link', { name: /./ })).toHaveLength(6);
     expect(gridStatus(main)).toBe('ნაჩვენებია 6 ვიდეო');

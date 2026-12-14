@@ -13,14 +13,13 @@ import { createYouTubeController } from './youtube-controller.js';
  *   სტაბილური ფუნქცია (`useState`-ის setter)
  * @property {boolean} [audioDescription]  საწყისი არჩევანი; შემდეგ — `setAudioDescription`
  * @property {boolean} [autoStart]         facade-ის დაჭერის შემდეგ `playVideo()`
- * @property {string | null} [captionSrc]  არჩეული VTT (`pickCaptionTrack`)
  */
 
 /**
  * F10: YouTube-ის მედია — ჩნდება მხოლოდ facade-ის „ვიდეოს ჩართვა“-ს შემდეგ (VideoPlayer):
  * ამ დროს ემატება IFrame API-ის სკრიპტი და iframe (`youtube-nocookie.com`). iframe React-ის
  * ხის გარეთაა — API კონტეინერის შიგნით საკუთარ კვანძს ცვლის, ამიტომ კონტეინერი ცარიელია და
- * `destroy()` მას ასუფთავებს. iframe-ზე არაფერი დევს (YouTube RMF): სუბტიტრი ზოლშია, კადრის ქვეშ.
+ * `destroy()` მას ასუფთავებს. iframe-ზე არაფერი დევს (YouTube RMF).
  *
  * @param {YouTubeMediaProps} props
  */
@@ -29,7 +28,6 @@ export default function YouTubeMedia({
   onController,
   audioDescription = false,
   autoStart = false,
-  captionSrc = null,
 }) {
   const mountRef = useRef(/** @type {HTMLDivElement | null} */ (null));
   // საწყისი მნიშვნელობები — ცვლილება controller-ის მეთოდებით მიდის, iframe თავიდან არ იქმნება
@@ -49,7 +47,6 @@ export default function YouTubeMedia({
       autoStart: initial.current.autoStart,
       frameTitle,
       fallbackDuration: video.duration,
-      captionSrc,
     });
     onController(controller);
     let alive = true;
@@ -62,7 +59,7 @@ export default function YouTubeMedia({
       controller.destroy();
       onController(null);
     };
-  }, [videoId, adId, frameTitle, video.duration, captionSrc, onController]);
+  }, [videoId, adId, frameTitle, video.duration, onController]);
 
   return <div ref={mountRef} className="mc-player__frame" />;
 }

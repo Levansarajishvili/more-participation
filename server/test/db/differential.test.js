@@ -52,16 +52,32 @@ const MUTATIONS = [
   ['კატეგორია', (item) => ('category' in item ? { ...item, category: 'misc' } : null)],
   ['YouTube-ის id-ის გარეშე', (item) => (item.youtube ? { ...item, youtube: { adId: '' } } : null)],
   [
+    // ძველი მასალის ველი (ფუნქცია ამოღებულია) — სქემა მაინც ამოწმებს
     'სუბტიტრის cues 1.5',
     (item) =>
-      item.captions?.length ? { ...item, captions: [{ ...item.captions[0], cues: 1.5 }] } : null,
+      'youtube' in item
+        ? {
+            ...item,
+            captions: [
+              {
+                kind: 'captions',
+                srclang: 'ka',
+                label: 'ქართული',
+                src: null,
+                default: true,
+                cues: 1.5,
+              },
+            ],
+          }
+        : null,
   ],
   ['duration < 0', (item) => ('duration' in item ? { ...item, duration: -1 } : null)],
   [
+    // ძველი მასალის ველი (ფუნქცია ამოღებულია) — სქემა მაინც ამოწმებს
     'ტრანსკრიპტის სახე',
     (item) =>
-      item.transcript?.length
-        ? { ...item, transcript: [{ ...item.transcript[0], kind: 'music' }] }
+      'youtube' in item
+        ? { ...item, transcript: [{ start: 0, kind: 'music', text: '[ძველი სტრიქონი]' }] }
         : null,
   ],
   [

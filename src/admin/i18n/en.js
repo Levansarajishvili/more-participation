@@ -121,7 +121,7 @@ export default {
     perks: {
       one: 'Articles, slides, videos and news — in one place',
       alt: 'Alt text is a required field when you upload a photo',
-      video: 'Video captions, sign language and transcript are separate fields',
+      video: 'Video audio description is a separate field',
       history: 'Every change has an author, a time and a version',
     },
     address: '[domain]/admin',
@@ -262,13 +262,7 @@ export default {
       headingOrder: 'The heading order is broken',
       linkText: 'A link text is not descriptive',
       linkBroken: 'A link goes to material that does not exist',
-      captionsMissing: 'Captions are missing',
-      transcriptMissing: 'The transcript is missing',
-      transcriptOrder: 'The transcript timestamps are wrong',
       audioDescriptionMissing: 'Audio description is missing',
-      captionsDefault: 'Georgian captions are not on by default',
-      captionsEmpty: 'The caption file is empty',
-      captionsLength: 'The captions are longer than the video',
       youtubeMissing: 'The video source (YouTube link) is missing',
       youtubeInvalid: 'The YouTube id is not valid',
       youtubeDuplicate: 'One YouTube video is used in two items',
@@ -325,7 +319,6 @@ export default {
       access: 'Accessibility',
       slides: 'Slides',
       video: 'Video and accessibility',
-      transcript: 'Transcript',
       page: 'Page text',
       team: 'Team',
       partners: 'Partners',
@@ -363,14 +356,7 @@ export default {
       duration: 'Length',
       youtube: 'YouTube link',
       youtubeAd: 'Audio-described version — YouTube link',
-      captions: 'Captions (VTT, Georgian)',
-      captionsEn: 'Captions (VTT, English)',
       visualInAudio: 'The visual information is also in the audio',
-      transcript: 'Transcript',
-      lineStart: 'Time',
-      lineKind: 'Line type',
-      speaker: 'Who is speaking',
-      lineText: 'Text',
       pageName: 'Page name (in the navigation)',
       heading: 'Heading (h1)',
       lead: 'Introduction',
@@ -398,13 +384,8 @@ export default {
       youtube: 'Paste the video’s address — the title and description are written here.',
       youtubeAd:
         'The same video with audio description (original sound + description), as long as the main one. Not needed if “The visual information is also in the audio” is ticked.',
-      captions:
-        'A WebVTT file (≤ 1 MB): the first line is WEBVTT, times look like 00:00:01.000 --> 00:00:04.000. Georgian is on by default.',
-      captionsEn: 'Optional. Without it, the English site shows the Georgian captions.',
       visualInAudio:
         'Tick this if everything shown on screen is also said aloud — then no audio description is needed.',
-      transcript:
-        'Each line — a time and a text; a description line conveys the visual information.',
       heading: 'Empty — the public page keeps its current heading.',
     },
     tones: {
@@ -419,10 +400,6 @@ export default {
       no: 'No',
       'on-request': 'On request',
       'not-applicable': 'Not applicable',
-    },
-    lineKinds: {
-      speech: 'Speech',
-      description: 'Audio description',
     },
     langs: {
       ka: 'Georgian',
@@ -476,11 +453,7 @@ export default {
       duplicate: 'Warning: this YouTube video is already used in',
     },
     captions: {
-      attached: 'File uploaded: {cues} captions, the last one ends at {end}.',
-      uploaded: 'Captions uploaded: {name} — {cues} captions.',
       errors: {
-        type: 'Choose a .vtt file (WebVTT).',
-        size: 'The file is larger than {max}.',
         header: 'The file must start with “WEBVTT” (line {line}).',
         timing:
           'The timing line is not valid (line {line}) — like this: 00:00:01.000 --> 00:00:04.000, the end after the start.',
@@ -491,12 +464,10 @@ export default {
     repeater: {
       item: 'Item {n}',
       slide: 'Slide {n}',
-      line: 'Line {n}',
       member: 'Member {n}',
       partner: 'Partner {n}',
       add: 'Add',
       addSlide: 'Add a slide',
-      addLine: 'Add a line',
       addMember: 'Add a member',
       addPartner: 'Add a partner',
       up: 'Up',
@@ -507,11 +478,6 @@ export default {
       moved: '{item} — now {position} of {total}.',
       removed: '{item} was deleted.',
       added: 'Added: {item}.',
-      importVtt: 'Import from VTT',
-      imported: {
-        one: 'Transcript filled in: {count} line.',
-        other: 'Transcript filled in: {count} lines.',
-      },
     },
     tools: {
       heading: 'Heading',
@@ -582,8 +548,6 @@ export default {
         headingOrder: 'Heading order: H2 → H3, without skipping a level',
         linkText: 'Link text is descriptive (not “here”, “link”, “more”)',
         videoSource: 'Video source — a YouTube link',
-        captionsMissing: 'Georgian captions (VTT): on by default, as long as the video',
-        transcriptMissing: 'Transcript with timestamps',
         audioDescriptionMissing:
           'Audio-described version — or “the visual information is also in the audio”',
         plainMissing: 'An easy-read version on every slide',

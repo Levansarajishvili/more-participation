@@ -1,13 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import {
-  createNativeController,
-  cueText,
-  DRIFT_TOLERANCE,
-  stripCueTags,
-} from '../native-controller.js';
+import { createNativeController, DRIFT_TOLERANCE } from '../native-controller.js';
 import { parsePlayerPrefs } from '../player-prefs.js';
-import { currentLineIndex, durationAttribute } from '../transcript-utils.js';
+import { durationAttribute } from '../duration-utils.js';
 import { playerLayoutFor } from '../usePlayback.js';
 
 /** jsdom-ის HTMLMediaElement-ს play/pause არ აქვს — ყალბი ელემენტი EventTarget-ზე. */
@@ -22,8 +17,6 @@ class FakeMedia extends EventTarget {
     this.volume = 1;
     this.muted = false;
     this.readyState = 1;
-    /** @type {any[] & EventTarget | null} */
-    this.textTracks = null;
     this.play = vi.fn(async () => {
       this.paused = false;
       this.dispatchEvent(new Event('play'));
@@ -35,47 +28,24 @@ class FakeMedia extends EventTarget {
   }
 }
 
-class FakeTrack extends EventTarget {
-  constructor() {
-    super();
-    this.kind = 'captions';
-    this.language = 'ka';
-    this.mode = 'showing';
-    /** @type {{ text: string }[]} */
-    this.activeCues = [];
-  }
-}
-
 function setup() {
   const video = new FakeMedia();
   const sign = new FakeMedia();
   const audio = new FakeMedia();
-  const track = new FakeTrack();
-  const list = Object.assign(new EventTarget(), { 0: track, length: 1 });
-  video.textTracks = /** @type {any} */ (list);
   const controller = createNativeController({
     video: /** @type {any} */ (video),
     sign: /** @type {any} */ (sign),
     audio: /** @type {any} */ (audio),
     fallbackDuration: 270,
   });
-  return { video, sign, audio, track, controller };
+  return { video, sign, audio, controller };
 }
 
 describe('native controller', () => {
-  it('სუბტიტრი: ბრაუზერის რენდერი გამორთულია (hidden / disabled), cuechange → ტექსტი ტეგების გარეშე', () => {
-    const { controller, track } = setup();
-    expect(track.mode).toBe('disabled');
-    const listener = vi.fn();
-    controller.onCaption(listener);
-    controller.setCaptions(true);
-    expect(track.mode).toBe('hidden');
-    track.activeCues = [{ text: '<v [სახელი]>[ფრაზა]</v>' }, { text: '[მეორე &amp; ხაზი]' }];
-    track.dispatchEvent(new Event('cuechange'));
-    expect(listener).toHaveBeenLastCalledWith('[ფრაზა]\n[მეორე & ხაზი]');
-    controller.setCaptions(false);
-    expect(track.mode).toBe('disabled');
-    expect(listener).toHaveBeenLastCalledWith('');
+  it('სუბტიტრების ფუნქცია ამოღებულია: controller-ს `setCaptions` / `onCaption` აღარ აქვს', () => {
+    const { controller } = setup();
+    expect(controller).not.toHaveProperty('setCaptions');
+    expect(controller).not.toHaveProperty('onCaption');
   });
 
   it('ჟესტური ენა მიჰყვება: play, pause, seek, სიჩქარე, დრიფტი > 0.3 წმ', async () => {
@@ -133,27 +103,20 @@ describe('native controller', () => {
     expect(listener).not.toHaveBeenCalled();
   });
 
-  it('დამხმარეები: cueText, stripCueTags, durationAttribute, currentLineIndex, playerLayoutFor, prefs', () => {
-    expect(cueText(null)).toBe('');
-    expect(stripCueTags('<c.yellow>ა</c> &lt;ბ&gt;')).toBe('ა <ბ>');
+  it('დამხმარეები: durationAttribute, playerLayoutFor, prefs', () => {
     expect(durationAttribute(83)).toBe('PT1M23S');
     expect(durationAttribute(0)).toBe('PT0S');
     expect(durationAttribute(3600)).toBe('PT1H');
-    const lines = [{ start: 0 }, { start: 4 }, { start: 90 }];
-    expect(currentLineIndex(/** @type {any} */ (lines), 50)).toBe(1);
     expect(playerLayoutFor(350, 16)).toBe('compact');
     expect(playerLayoutFor(826, 16)).toBe('full');
     expect(playerLayoutFor(826, 32)).toBe('compact'); // 200%
-    expect(parsePlayerPrefs(null)).toEqual({
-      captions: true,
-      sign: true,
+    expect(parsePlayerPrefs(null)).toEqual({ sign: true, audioDescription: false, rate: 1 });
+    // ძველი ჩანაწერის `captions` (ამოღებული ფუნქცია) იგნორდება
+    expect(parsePlayerPrefs('{"captions":false,"sign":false,"rate":3}')).toEqual({
+      sign: false,
       audioDescription: false,
       rate: 1,
     });
-    expect(parsePlayerPrefs('{"captions":false,"rate":3}')).toMatchObject({
-      captions: false,
-      rate: 1,
-    });
-    expect(parsePlayerPrefs('{')).toMatchObject({ captions: true });
+    expect(parsePlayerPrefs('{')).toMatchObject({ sign: true });
   });
 });

@@ -7,7 +7,6 @@ import { buildChecklist, validateEntity } from '../editor/checklist.js';
 import { fromClock, joinTbilisi, splitTbilisi, toClock } from '../editor/datetime.js';
 import { getIn, parsePath, setIn } from '../editor/path.js';
 import { blocksToDoc, docToBlocks, mergeRuns } from '../editor/serialize.js';
-import { parseVtt } from '@/content/vtt.js';
 import { SCHEMAS } from '../schemas/index.js';
 
 const NOW = Date.parse('2026-10-26T10:00:00+04:00');
@@ -164,22 +163,23 @@ describe('ჩეკლისტი (validate.js-ის წესები)', () 
     );
   });
 
-  it('F10 ვიდეო: წყარო / სუბტიტრი / ტრანსკრიპტი / აუდიოაღწერა ბლოკავს; „ვიზუალური ინფორმაცია აუდიოშიცაა“ AD-ს ცვლის; ჟესტური ენის წესი აღარ არის', () => {
+  it('F10 ვიდეო: წყარო / აუდიოაღწერა ბლოკავს; „ვიზუალური ინფორმაცია აუდიოშიცაა“ AD-ს ცვლის; ჟესტური ენის, სუბტიტრისა და ტრანსკრიპტის წესი აღარ არის', () => {
     const video = {
       ...data.videos[0],
       youtube: { id: '' },
-      captions: [],
       transcript: [],
     };
     const result = buildChecklist(SCHEMAS.videos.rules, validateEntity('videos', video, slugs));
     const state = Object.fromEntries(result.items.map((i) => [i.id, i.state]));
     expect(state).toMatchObject({
       videoSource: 'fail',
-      captionsMissing: 'fail',
-      transcriptMissing: 'fail',
       audioDescriptionMissing: 'fail',
     });
     expect(result.items.some((i) => i.id === 'signLanguageMissing')).toBe(false);
+    expect(result.items.some((i) => i.id === 'captionsMissing')).toBe(false);
+    expect(result.blocking.some((i) => i.field === 'captions')).toBe(false);
+    expect(result.items.some((i) => i.id === 'transcriptMissing')).toBe(false);
+    expect(result.blocking.some((i) => i.field === 'transcript')).toBe(false);
     const marked = buildChecklist(
       SCHEMAS.videos.rules,
       validateEntity('videos', { ...video, visualInAudio: true }, slugs),
@@ -221,13 +221,5 @@ describe('დამხმარეები', () => {
     expect(splitTbilisi('2026-11-03T06:30:00Z')).toEqual({ date: '2026-11-03', time: '10:30' });
     expect(joinTbilisi('2026-11-03', '')).toBeNull();
     expect([toClock(270), fromClock('04:30'), fromClock('1:00:05')]).toEqual(['04:30', 270, 3605]);
-  });
-  it('VTT → ტრანსკრიპტი: დრო, სპიკერი, ტეგების გარეშე', () => {
-    const vtt =
-      'WEBVTT\n\n00:00:01.500 --> 00:00:03.000\n<v ნინო>გამარჯობა, <b>მე</b> ვარ\n\n00:04.000 --> 00:06.000\nმეორე სტრიქონი\n';
-    expect(parseVtt(vtt)).toEqual([
-      { start: 1.5, kind: 'speech', text: 'გამარჯობა, მე ვარ', speaker: 'ნინო' },
-      { start: 4, kind: 'speech', text: 'მეორე სტრიქონი' },
-    ]);
   });
 });

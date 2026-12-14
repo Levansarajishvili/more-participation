@@ -74,7 +74,7 @@ describe('VideoPlayer: მართვა და ARIA', () => {
     expect(controller.getState().currentTime).toBe(0);
   });
 
-  it('მალსახმობები მხოლოდ ფლეიერში: K, Space (რეგიონზე), ← →, M, C; გარეთ — არაფერი', async () => {
+  it('მალსახმობები მხოლოდ ფლეიერში: K, Space (რეგიონზე), ← →, M; C — არაფერი; გარეთ — არაფერი', async () => {
     const { user, controller, region } = renderPlayer({ fake: { currentTime: 30 } });
     screen.getByRole('button', { name: 'გარეთ' }).focus();
     await user.keyboard('k{ArrowRight}m');
@@ -93,12 +93,10 @@ describe('VideoPlayer: მართვა და ARIA', () => {
     await user.keyboard('m');
     expect(controller.getState().muted).toBe(true);
     expect(screen.getByText('ხმა გათიშულია')).toBeInTheDocument();
+    // სუბტიტრების მალსახმობი ამოღებულია: C არაფერს ცვლის და არაფერს აცხადებს
     await user.keyboard('c');
-    expect(screen.getByRole('button', { name: 'სუბტიტრები' })).toHaveAttribute(
-      'aria-pressed',
-      'false',
-    );
-    expect(screen.getByText('სუბტიტრები გამორთულია')).toBeInTheDocument();
+    expect(controller.getState()).toMatchObject({ paused: true, currentTime: 25, muted: true });
+    expect(screen.getByText('ხმა გათიშულია')).toBeInTheDocument();
   });
 
   it('ქართული განლაგება: KeyK / KeyM მუშაობს, როცა e.key = „კ“ / „მ“', async () => {
@@ -112,26 +110,29 @@ describe('VideoPlayer: მართვა და ARIA', () => {
 
   it('ღილაკზე Space ღილაკისაა (ჩართვა არ ორმაგდება)', async () => {
     const { user, controller } = renderPlayer();
-    screen.getByRole('button', { name: 'სუბტიტრები' }).focus();
+    const chip = screen.getByRole('button', { name: 'აუდიოაღწერა' });
+    chip.focus();
     await user.keyboard(' ');
     expect(controller.getState().paused).toBe(true);
-    expect(screen.getByRole('button', { name: 'სუბტიტრები' })).toHaveAttribute(
-      'aria-pressed',
-      'false',
-    );
+    expect(chip).toHaveAttribute('aria-pressed', 'true');
   });
 
-  it('სუბტიტრი ნაგულისხმევად ჩართულია, overlay-ში; CC გამორთვა მალავს; არჩევანი ინახება', async () => {
-    const { user, controller } = renderPlayer();
-    expect(controller.calls.captions.at(-1)).toBe(true);
-    expect(screen.getByText('[სუბტიტრი: მონაწილის სიტყვები]')).toHaveClass('mc-player__caption');
-    act(() => controller.emitCaption('[ახალი ფრაზა]'));
-    expect(screen.getByText('[ახალი ფრაზა]')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'სუბტიტრები' }));
-    expect(screen.queryByText('[ახალი ფრაზა]')).toBeNull();
-    expect(JSON.parse(localStorage.getItem(PLAYER_STORAGE_KEY) ?? '{}')).toMatchObject({
-      captions: false,
+  it('სუბტიტრების ფუნქცია არ არის: არც ღილაკი (სრული / კომპაქტური), არც overlay / ზოლი, არც მინიშნება', async () => {
+    const full = renderPlayer();
+    expect(screen.queryByRole('button', { name: /სუბტიტრ|CC/ })).toBeNull();
+    expect(full.container.querySelector('.mc-player__captions, .mc-player__band')).toBeNull();
+    expect(full.region).not.toHaveAccessibleDescription(/სუბტიტრ/);
+    // არჩევანი ინახება `captions`-ის გარეშე
+    await full.user.click(screen.getByRole('button', { name: 'აუდიოაღწერა' }));
+    expect(JSON.parse(localStorage.getItem(PLAYER_STORAGE_KEY) ?? '{}')).toEqual({
+      sign: true,
+      audioDescription: true,
+      rate: 1,
     });
+    full.unmount();
+
+    renderPlayer({ layout: 'compact' });
+    expect(screen.queryByRole('button', { name: /სუბტიტრ|CC/ })).toBeNull();
   });
 
   it('ჟესტური ენა ნაგულისხმევად ჩართულია, აუდიოაღწერა — არა; სიჩქარე controller-ს გადაეცემა', async () => {
@@ -144,29 +145,23 @@ describe('VideoPlayer: მართვა და ARIA', () => {
     expect(controller.getState().rate).toBe(1.5);
   });
 
-  it('ტრანსკრიპტი: aria-expanded, ნიშნული — ღილაკი „გადასვლა: 00:04“ → seek', async () => {
-    const { user, controller } = renderPlayer();
-    const toggle = screen.getByRole('button', { name: 'ტრანსკრიპტი' });
-    expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    const panel = /** @type {HTMLElement} */ (
-      document.getElementById(/** @type {string} */ (toggle.getAttribute('aria-controls')))
-    );
-    expect(panel).not.toBeVisible();
-    await user.click(toggle);
-    expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    expect(panel).toBeVisible();
-    const list = within(panel).getByRole('list');
-    expect(within(list).getAllByRole('listitem')).toHaveLength(video.transcript.length);
-    await user.click(within(panel).getByRole('button', { name: 'გადასვლა: 00:04' }));
-    expect(controller.calls.seek.at(-1)).toBe(4);
-    expect(within(panel).getAllByText('აუდიოაღწერა:').length).toBeGreaterThan(0);
+  it('ტრანსკრიპტი ამოღებულია: ღილაკი და პანელი არ არის — შენახული `transcript`-ის მიუხედავად', () => {
+    const legacy = {
+      ...video,
+      transcript: [{ start: 4, kind: 'speech', text: '[ძველი სტრიქონი]' }],
+    };
+    renderPlayer({ subject: legacy });
+    expect(screen.queryByRole('button', { name: 'ტრანსკრიპტი' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'ტრანსკრიპტი' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^გადასვლა:/ })).toBeNull();
+    expect(screen.queryByText('[ძველი სტრიქონი]')).toBeNull();
+    expect(document.querySelector('.mc-transcript')).toBeNull();
   });
 
   it('კომპაქტური (390): მთავარი რიგი + „მეტი“ (Esc ხურავს, ფოკუსი ღილაკზე)', async () => {
     const { user } = renderPlayer({ layout: 'compact' });
     expect(screen.getByRole('button', { name: 'ჩართვა' })).toBeInTheDocument();
     expect(progress()).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'CC სუბტიტრები' })).toHaveTextContent(/^CC/);
     expect(screen.queryByRole('button', { name: 'ჟესტური ენა' })).toBeNull();
     const more = screen.getByRole('button', { name: 'მეტი' });
     expect(more).toHaveAttribute('aria-expanded', 'false');
@@ -174,7 +169,7 @@ describe('VideoPlayer: მართვა და ARIA', () => {
     const panel = screen.getByRole('group', { name: 'მეტი პარამეტრი' });
     expect(within(panel).getByRole('switch', { name: 'ჟესტური ენა' })).toBeInTheDocument();
     expect(within(panel).getByRole('switch', { name: 'აუდიოაღწერა' })).toBeInTheDocument();
-    expect(within(panel).getByRole('button', { name: 'ტრანსკრიპტი' })).toBeInTheDocument();
+    expect(within(panel).queryByRole('button', { name: 'ტრანსკრიპტი' })).toBeNull();
     expect(within(panel).getByRole('combobox', { name: 'სიჩქარე' })).toBeInTheDocument();
     within(panel).getByRole('switch', { name: 'ჟესტური ენა' }).focus();
     await user.keyboard('{Escape}');
@@ -182,7 +177,7 @@ describe('VideoPlayer: მართვა და ARIA', () => {
     expect(more).toHaveFocus();
   });
 
-  it('ფაილი მზადდება (src: null): ჩართვა aria-disabled + მიზეზი, ტრანსკრიპტი ღიაა, ნიშნული — ტექსტი', () => {
+  it('ფაილი მზადდება (src: null): ჩართვა aria-disabled + მიზეზი; ტრანსკრიპტი არ არის', () => {
     render(
       <MemoryRouter>
         <main>
@@ -194,12 +189,8 @@ describe('VideoPlayer: მართვა და ARIA', () => {
     expect(play).toHaveAttribute('aria-disabled', 'true');
     expect(play).toHaveAccessibleDescription(/ვიდეო ფაილი მზადდება/);
     expect(screen.queryByRole('slider')).toBeNull();
-    expect(screen.getByRole('button', { name: 'ტრანსკრიპტი' })).toHaveAttribute(
-      'aria-expanded',
-      'true',
-    );
-    expect(screen.queryByRole('button', { name: /^გადასვლა:/ })).toBeNull();
-    expect(screen.getByText(/ჩატვირთვის შემდეგ/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'ტრანსკრიპტი' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'ტრანსკრიპტი' })).toBeNull();
   });
 
   it('ფაილის გარეშე ფუნქცია: ჟესტური ენა aria-disabled + ხილული მიზეზი', () => {
@@ -209,9 +200,8 @@ describe('VideoPlayer: მართვა და ARIA', () => {
     expect(sign).toHaveAccessibleDescription('ჟესტური ენის ვერსია მზადდება.');
   });
 
-  it('axe: სრული, კომპაქტური გახსნილი „მეტით“ + ტრანსკრიპტით, მზადდება', async () => {
+  it('axe: სრული, კომპაქტური გახსნილი „მეტით“, მზადდება', async () => {
     const full = renderPlayer();
-    await full.user.click(screen.getByRole('button', { name: 'ტრანსკრიპტი' }));
     expect(await axe(full.container, OPTIONS)).toHaveNoViolations();
     full.unmount();
 

@@ -26,7 +26,7 @@
 - სამიზნე სტანდარტი: **WCAG 2.2 AA**, ძირითად ტექსტზე AAA კონტრასტი.
 - მესამე მხარის overlay-ვიჯეტი (accessiBe და მსგავსი) აკრძალულია. თავსებადობის მენიუ საკუთარი, მსუბუქი კომპონენტია და საიტის ნატიური ხელმისაწვდომობის შემცვლელი არ არის.
 - სემანტიკური HTML: landmark-ები, სათაურების იერარქია, `lang="ka"` და `lang="en"` ფრაგმენტებზე, `aria-live` სტატუსებზე, `aria-current` აქტიურ ნავიგაციაზე, `aria-expanded` ყველა გასაშლელზე.
-- ვიდეო: YouTube-ის ბმულით (ფაილი საიტზე არ იტვირთება); სუბტიტრები ნაგულისხმევად — ჩვენი VTT (ქართული სავალდებულო), კადრის ქვეშ და არა ფლეიერზე; აუდიოაღწერა — ცალკე YouTube-ვერსია ან დადასტურება, რომ ვიზუალური ინფორმაცია აუდიოშია; ტრანსკრიპტი დროის ნიშნულებით. ჟესტური ენის ვერსია არ კეთდება. ავტოდაკვრა არასოდეს.
+- ვიდეო: YouTube-ის ბმულით (ფაილი საიტზე არ იტვირთება); სუბტიტრებისა და ტრანსკრიპტის ფუნქცია არ არის (ამოღებულია 2026-12-14, მომხმარებლის გადაწყვეტილება — WCAG 1.2.2-ის ცნობილი გამონაკლისი, project-context §12); აუდიოაღწერა — ცალკე YouTube-ვერსია ან დადასტურება, რომ ვიზუალური ინფორმაცია აუდიოშია. ჟესტური ენის ვერსია არ კეთდება. ავტოდაკვრა არასოდეს.
 - სლაიდები ცოცხალი ტექსტია და არა სურათი.
 - ფორმები: ლეიბლი ველის ზემოთ (placeholder ლეიბლს არ ცვლის), შეცდომა ტექსტით და ხატულით, CAPTCHA არ არის, დროის ლიმიტი არ არის. მხარდაჭერის საჭიროებას ვეკითხებით, დიაგნოზს — არასოდეს.
 - მოძრაობა: მხოლოდ მდგომარეობის ცვლილების ასახსნელად, 5 წამზე მეტხანს არაფერი მოძრაობს თავისით, `prefers-reduced-motion` ყოველთვის გათვალისწინებულია.
@@ -192,7 +192,7 @@ src/
                           SiteFooter, site-nav.js (ბმულები), useShellLayout.js, usePageTitle.js, __tests__/;
                           F5: PageSection, PageHero; F6: PageIntro (ღია თავი)
     media/                F7: index.js (შესასვლელი), Slider (+ useSwipe.js), VideoPlayer, ProgressSlider,
-                          Transcript (+ transcript-utils.js), NativeMedia + sources.js (VideoSourceAdapter),
+                          duration-utils.js (durationAttribute), NativeMedia + sources.js (VideoSourceAdapter),
                           native-controller.js (PlaybackController), player-prefs.js (mc-player),
                           usePlayback.js (usePlayback, usePlayerLayout), media.css (lazy, გვერდთან ერთად);
                           __tests__/fake-source.jsx — ტესტისა და /__kit-ის წყარო
@@ -512,15 +512,15 @@ server/                   B1: API — ცალკე package (npm workspace), N
   სხვა სერია = `key={series.slug}`. ყდა `tone`-ის ფიქსირებული წყვილია (თემით არ იცვლება); ზომები
   `cqi` × `--mc-font-scale`-ით rem-ის ფარგლებში, `aspect-ratio` მინიმუმია (დიდ შრიფტზე იზრდება).
 - ფლეიერი მედიას პირდაპირ არ ეხება: `VideoSourceAdapter { id, canPlay(video), Media, facade?,
-  captionPlacement?, poster?, features?, pendingText? }` → `Media` `onController`-ით `PlaybackController`-ს
-  აბრუნებს (play / pause / seek / setVolume / setMuted / setRate / setCaptions / setSignLanguage /
-  setAudioDescription / subscribe / onCaption). კონტენტის ვიდეო — `youtubeSource` (F10), native — `/__kit`
+  poster?, features?, pendingText? }` → `Media` `onController`-ით `PlaybackController`-ს
+  აბრუნებს (play / pause / seek / setVolume / setMuted / setRate / setSignLanguage /
+  setAudioDescription / subscribe). კონტენტის ვიდეო — `youtubeSource` (F10), native — `/__kit`
   და ტესტები. ტესტში — `createFakeSource()` (native) და `installFakeYouTube()` (ყალბი IFrame API).
 - ფლეიერის მალსახმობები `KeyboardEvent.code`-ით (ქართულ განლაგებაზეც), მხოლოდ ფლეიერის შიგნით; Space
   — მხოლოდ რეგიონზე / კადრზე (ღილაკზე ღილაკისაა); ველსა და ჩამოსაშლელში — არაფერი.
 - განლაგება, რომელიც DOM-ს ცვლის (ფლეიერის „მეტი“), — JS-ით რეალური სიგანიდან და rem-იდან
   (`usePlayerLayout`, ზღვარი 34rem), არა media query-ით.
-- ფაილის გარეშე (`src: null`) ფლეიერი ჩანაცვლების ჩარჩოს, „ვიდეო ფაილი მზადდება“-ს და ღია ტრანსკრიპტს
+- ფაილის გარეშე (`src: null`) ფლეიერი ჩანაცვლების ჩარჩოს და „ვიდეო ფაილი მზადდება“-ს
   აჩვენებს; ფუნქციის ფაილი აკლია → ღილაკი `aria-disabled` + ხილული მიზეზი (`aria-describedby`).
 - მიუწვდომელი მოქმედება (PDF, „რეგისტრაცია“, „განაცხადი“) — `Button disabled disabledReason`:
   ფოკუსს იღებს, მიზეზი ხილულია და ისმის. უბრალო `disabled` მხოლოდ დროებით მდგომარეობაზე (ფორმა იგზავნება).
@@ -581,11 +581,13 @@ server/                   B1: API — ცალკე package (npm workspace), N
   აგზავნის (ტესტი fetch-ის spy-ით). დუბლიკატი — `content.checkYouTube(id, itemId)` ჩვენს საცავში.
 - facade: iframe და `iframe_api` მხოლოდ „ვიდეოს ჩართვა“-ს შემდეგ (`loadYouTubeApi()`), iframe —
   `youtube-nocookie.com`, `title` = „ვიდეო: {სათაური}“, `tabindex="-1"`, `referrerpolicy`
-  `strict-origin-when-cross-origin`; `controls=0` — მართვა ჩვენია. iframe-ზე არაფერი დევს (RMF):
-  სუბტიტრი — `.mc-player__band` კადრის ქვეშ; YouTube-ის კადრი ≥ 200px სიმაღლის.
-- სუბტიტრი — ჩვენი VTT, ერთი პარსერი `@/content/vtt.js` (`parseCaptions` — მკაცრი, შეცდომა სტრიქონის
-  ნომრით; `cueAt`; `parseVtt` — ტრანსკრიპტის იმპორტი). ატვირთვისას ბილიკს ემატება `cues` / `end`;
-  დაზიანებული ფაილი არ ინახება. ქართული — `default: true`; ინგლისური — English ჩანართში, `captions`-ში.
+  `strict-origin-when-cross-origin`; `controls=0` — მართვა ჩვენია. iframe-ზე არაფერი დევს (RMF);
+  YouTube-ის კადრი ≥ 200px სიმაღლის.
+- სუბტიტრებისა და ტრანსკრიპტის ფუნქცია ამოღებულია (2026-12-14): ფლეიერში სუბტიტრის ღილაკი / ზოლი /
+  მალსახმობი C და ტრანსკრიპტის ღილაკი / პანელი, რედაქტორში VTT-ისა და ტრანსკრიპტის ველები და
+  ჩეკლისტში მათი წესები არ არის — თავიდან არ ემატება. `Video.captions` და `Video.transcript`
+  მოძველებული ველებია (მხოლოდ ადრე შენახულ მასალაში; არ იკითხება, არ იშლება). `@/content/vtt.js`:
+  `parseCaptions` — მხოლოდ ატვირთული VTT-ის შემოწმება სერვერზე (B5).
 - აუდიოაღწერა — ცალკე YouTube-ვერსია (`adId` ≠ `id`, მთავარის სიგრძის) ან `visualInAudio`; გადართვა
   იმავე წამზე (`loadVideoById` / `cueVideoById`). YouTube-ის ხმის ჩაჩუმება და საკუთარი აუდიო — არა (ToS).
 - ჟესტური ენის ვერსია არ კეთდება (B0): YouTube-ის ფლეიერში ჩიპი არ არის, ჩეკლისტში წესი არ არის.

@@ -230,7 +230,7 @@ paths:
         - $ref: '#/components/parameters/Featured'
       responses:
         '200':
-          description: ვიდეოები (სუბტიტრის და ტრანსკრიპტის გარეშე)
+          description: ვიდეოები
           headers:
             ETag: { $ref: '#/components/headers/ETag' }
             Cache-Control: { $ref: '#/components/headers/PublicCacheControl' }
@@ -248,7 +248,7 @@ paths:
     get:
       operationId: getVideo
       tags: [public]
-      summary: ვიდეო — YouTube-ის id, სუბტიტრი (VTT), ტრანსკრიპტი
+      summary: ვიდეო — YouTube-ის id
       x-adapter: getVideo
       x-step: B6
       parameters:
@@ -742,7 +742,7 @@ paths:
           schema: { type: integer, minimum: 1, maximum: 50, default: 10 }
         - name: check
           in: query
-          description: მხოლოდ ამ შემოწმების კოდით (`altMissing`, `captionsMissing`…)
+          description: მხოლოდ ამ შემოწმების კოდით (`altMissing`, `youtubeMissing`…)
           schema: { $ref: '#/components/schemas/CheckCode' }
       responses:
         '200':
@@ -2128,8 +2128,8 @@ components:
     CaptionTrack:
       type: object
       description: |
-        ჩვენი WebVTT (B0.1): ქართული (`captions`, `default: true`) სავალდებულოა გამოქვეყნებისთვის,
-        ინგლისური — `subtitles`. `cues` / `end` ატვირთვისას ითვლება (`vtt.js`-ის `summarizeCues`).
+        მოძველებული (2026-12-14): ვიდეოს სუბტიტრების ფუნქცია ამოღებულია — ფლეიერი, რედაქტორი და
+        ჩეკლისტი ბილიკს აღარ იყენებს. სქემა რჩება, რომ ადრე შენახული მასალა (`captions`) ვალიდური დარჩეს.
       required: [kind, srclang, label, src, default]
       properties:
         kind: { type: string, enum: [captions, subtitles] }
@@ -2142,6 +2142,9 @@ components:
       additionalProperties: false
     TranscriptLine:
       type: object
+      description: |
+        მოძველებული (2026-12-14): ვიდეოს ტრანსკრიპტის ფუნქცია ამოღებულია — ფლეიერი, რედაქტორი და
+        ჩეკლისტი მას აღარ იყენებს. სქემა რჩება, რომ ადრე შენახული მასალა (`transcript`) ვალიდური დარჩეს.
       required: [start, kind, text]
       properties:
         start: { type: number, minimum: 0, description: წამებში }
@@ -2165,10 +2168,14 @@ components:
         youtube: { $ref: '#/components/schemas/VideoYouTubeFields' }
         captions:
           type: array
+          description: მოძველებული — მხოლოდ ადრე შენახულ მასალაში; ახალი არ იწერება და არსად ჩანს
+          deprecated: true
           maxItems: 10
           items: { $ref: '#/components/schemas/CaptionTrack' }
         transcript:
           type: array
+          description: მოძველებული — მხოლოდ ადრე შენახულ მასალაში; ახალი არ იწერება და არსად ჩანს
+          deprecated: true
           maxItems: 5000
           items: { $ref: '#/components/schemas/TranscriptLine' }
         visualInAudio:
@@ -2191,8 +2198,6 @@ components:
             - publishedAt
             - featured
             - youtube
-            - captions
-            - transcript
             - lang
           properties:
             slug: { $ref: '#/components/schemas/Slug' }
@@ -2218,7 +2223,6 @@ components:
             - publishedAt
             - featured
             - youtubeId
-            - hasCaptions
             - hasAudioDescription
             - lang
           properties:
@@ -2229,7 +2233,6 @@ components:
               oneOf:
                 - $ref: '#/components/schemas/YouTubeId'
                 - type: 'null'
-            hasCaptions: { type: boolean, description: ქართული ბილიკი არის }
             hasAudioDescription: { type: boolean, description: '`youtube.adId` არის' }
             lang: { $ref: '#/components/schemas/Lang' }
             youtube: false

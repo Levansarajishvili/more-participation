@@ -326,11 +326,11 @@ export function findSeries(series, slug, now) {
  * @returns {VideoSummary}
  */
 export function toVideoSummary(video) {
-  const { youtube, captions, transcript: _t, ...rest } = video;
+  // `captions` / `transcript` — მოძველებული ველები ძველ მასალაში: სიაში არ გადის
+  const { youtube, captions: _c, transcript: _t, ...rest } = video;
   return {
     ...rest,
     youtubeId: youtube?.id ?? null,
-    hasCaptions: (captions ?? []).some((track) => track.srclang === 'ka'),
     hasAudioDescription: Boolean(youtube?.adId),
   };
 }

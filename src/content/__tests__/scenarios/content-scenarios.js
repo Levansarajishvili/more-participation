@@ -390,13 +390,15 @@ export const CONTENT_SCENARIOS = [
     },
   },
   {
-    name: 'listVideos: კატეგორია, რჩეული, has*-ველები; getVideo — ტრანსკრიპტი და სუბტიტრი',
+    name: 'listVideos: კატეგორია, რჩეული, has*-ველები; getVideo — სუბტიტრისა და ტრანსკრიპტის გარეშე',
     locales: BOTH,
     async run(env) {
       const { adapter } = env;
       const all = await adapter.listVideos();
       expect(all).toHaveLength(6);
-      expect(all.every((v) => v.hasCaptions && v.hasAudioDescription)).toBe(true);
+      expect(all.every((v) => v.hasAudioDescription)).toBe(true);
+      expect(all[0]).not.toHaveProperty('hasCaptions');
+      expect(all[0]).not.toHaveProperty('captions');
       expect(all.every((v) => v.youtubeId === '[YouTube-ის id]')).toBe(true);
       expect(all[0]).not.toHaveProperty('transcript');
       expect(all[0]).not.toHaveProperty('youtube');
@@ -405,8 +407,9 @@ export const CONTENT_SCENARIOS = [
       expect(art).toHaveLength(2);
       const [weekly] = await adapter.listVideos({ featured: true });
       const video = await adapter.getVideo(weekly.slug);
-      expect(video.transcript.length).toBeGreaterThan(0);
-      expect(video.captions[0]).toMatchObject({ srclang: 'ka', default: true });
+      expect(video).not.toHaveProperty('transcript');
+      expect(video).not.toHaveProperty('captions');
+      expect(video.youtube.id).toBe('[YouTube-ის id]');
       const missing = await rejection(adapter.getVideo('ar-arsebobs'));
       env.note(
         all,

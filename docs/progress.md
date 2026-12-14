@@ -2241,3 +2241,93 @@ env (`VITE_CONTENT_API=/api/v1`, `VITE_ADMIN_API=/api/admin` — mock წარ�
 ### შემდეგი
 
 Backend-ის აგების გეგმა (§12, B0–B7) დასრულებულია. შემდეგი ნაბიჯები ღია საკითხებიდან: staging-ის გაშვება runbook-ით (მომხმარებელი), შემდეგ — პაროლის შეცვლა / აღდგენა (ASVS 6.2.2 / 6.2.3), newsletter-ის ინსტრუმენტი, რეალური კონტენტი.
+
+## ვიდეოს სუბტიტრების ფუნქციის ამოღება (2026-12-14)
+
+**მოთხოვნა (მომხმარებელი):** ვიდეოების გვერდიდან სუბტიტრების ფუნქცია მთლიანად ამოვიდეს. B0.1-ის გადაწყვეტილება („სუბტიტრი — ჩვენი VTT, ქართული სავალდებულო“) შეიცვალა — project-context.md §12 (2026-12-14), §9 #25, §10; რეპოს `CLAUDE.md`.
+
+### რა ამოვიდა
+
+| ფენა | ცვლილება |
+|---|---|
+| ფლეიერი (`VideoPlayer`) | CC ჩიპი (სრული და კომპაქტური), ზოლი კადრის ქვეშ / overlay, მალსახმობი C, „სუბტიტრების ფაილი მზადდება“ / „ვერ ჩაიტვირთა“ შენიშვნა, „სუბტიტრები ჩართულია / გამორთულია“ სტატუსი; კლავიატურის მინიშნებიდან „C — სუბტიტრები“ |
+| წყარო / controller | `VideoSourceAdapter.captionPlacement`, `SourceFeatures.captions / captionLang / captionTrack`, `pickCaptionTrack`; `PlaybackController.setCaptions / onCaption`, `PlaybackState.captionsFailed`; YouTube-controller VTT-ს აღარ ტვირთავს (`captionSrc`, `fetchText`, `setCues`); native — `<track>` და `cueText` |
+| არჩევანი | `mc-player` = `{ sign, audioDescription, rate }` (ძველი `captions` იგნორდება) |
+| ბარათი / სია | „CC“ ნიშანი და დამალული „სუბტიტრები“; `VideoSummary.hasCaptions` (მოდელი, `query.js`, spec) |
+| ტექსტი (ka + en) | `videos.lead`, `videos.noAutoplay`, `home.videosLead` — სუბტიტრის დაპირება ამოღებულია; `player.captions*`, `player.announce.captions*`, `videos.badgeCaptions`, `checks.captions*` |
+| ადმინი | VTT-ის ველი (ქართული და English ჩანართი; `CaptionsField`, ველის სახე `captions`, `translate: 'track'`, `srclang`), ჩეკლისტის წესი `captionsMissing`, ანგარიშის ოთხი კოდი, შესაბამისი სტრიქონები |
+| ვალიდაცია (`validate.js` — რედაქტორი, mock, სერვერი) | `captionsMissing`, `captionsDefault`, `captionsEmpty`, `captionsLength` — ვიდეო სუბტიტრის გარეშე ქვეყნდება (სერვერზეც: 422 აღარ არის) |
+| mock | ვიდეოებს `captions` აღარ აქვს; დემო-მონახაზიც |
+| CSS | `.mc-player__captions`, `.mc-player__caption`, `.mc-player__band*`, `.mc-video-thumb__badges` |
+| `vtt.js` | `cueAt` |
+| აუდიტი (`scripts/audit.py`) | `media` / `youtube` — სუბტიტრის შემოწმებების ნაცვლად „სუბტიტრის UI არ არის“ (`captionUi`, `captionBand`); VTT fixture აღარ იქმნება |
+
+### რა დარჩა (განზრახ)
+
+- **ტრანსკრიპტი დროის ნიშნულებით** და **აუდიოაღწერა** (`adId` ან `visualInAudio`) — უცვლელად, ორივე გამოქვეყნების ბლოკერია.
+- **`Video.captions` spec-ში** — მოძველებული (`deprecated`), არასავალდებულო: ადრე შენახული მასალა ვალიდური რჩება, ბაზის მონაცემი არ იშლება, **მიგრაცია არ არის**. ველი არსად იკითხება და რედაქტორში არ ჩანს; შენახვისას უცვლელი რჩება (ტესტი). საჯარო სიაში (`VideoSummary`) არ გადის; `getVideo`-ს პასუხში ძველ მასალაზე რჩება.
+- **VTT-ის ატვირთვის API** (`files.js` — `track`, `media-files.js`, `reconcileFiles`-ის VTT-ის ტოტი, `library.js`-ის `captions[n]` გამოყენება, `editor.captions.errors.*`) — უცვლელია: ძველ მასალას ემსახურება. UI-დან VTT-ს ვეღარავინ ტვირთავს (ტრანსკრიპტის „VTT-დან იმპორტი“ ფაილს ბრაუზერში კითხულობს, არ ტვირთავს).
+- ღონისძიების `accessibility.captions` („სუბტიტრები / ცოცხალი ტრანსკრიფცია“) — სხვა ფუნქციაა, არ შეცვლილა.
+
+### გადახვევები და შედეგი
+
+1. **WCAG 1.2.2 Captions (Prerecorded), დონე A — მეტყველებიან ვიდეოზე აღარ სრულდება.** ტრანსკრიპტი ტექსტური ალტერნატივაა, მაგრამ 1.2.2-ს არ ცვლის; პროექტის სამიზნე (WCAG 2.2 AA) ვიდეოზე გამონაკლისით სრულდება — ხელმისაწვდომობის განცხადებაში უნდა ჩაიწეროს. `NativeMedia`-ს `<video>`-ზე `jsx-a11y/media-has-caption` გათიშულია მიზეზით.
+2. `home.videosLead` ძველი ტექსტი ჟესტურ ენასაც ჰპირდებოდა (B0-დან არ კეთდება) — ახალი: „ყველა ვიდეოს ახლავს ტრანსკრიპტი“ (ერთადერთი, რაც ყველა ვიდეოზე გარანტირებულია).
+3. კომპაქტურ ფლეიერში (390 / 200%) შენიშვნების სია აღარ იხატება: მიზეზი გადამრთველთანაა („მეტი“, `disabledReason`) — ადრე იქ მხოლოდ სუბტიტრის შენიშვნა ჩანდა.
+
+### Gate
+
+- `eslint src server scripts --max-warnings=0` — ✓, გარდა `server/check-db.mjs`-ისა (4 × `no-undef`; ფაილი ამ ცვლილებამდეც ასე იყო, არ შეხებულა); `prettier --check` — იგივე ერთი ფაილი.
+- frontend-ის ტესტები — ✓ 826 / 826, ოთხ ჯგუფად (`--maxWorkers=2`): გვერდები და გარსი 189, ადმინი 128, UI / მედია / კონტენტი / i18n / სტილები 487, `theme-boot` 22. ერთ გაშვებად (ნაგულისხმევი worker-ებით) ამ მანქანაზე შემთხვევითი timeout-ები ჩნდება — სუბტიტრთან კავშირი არ აქვს.
+- სერვერის ტესტები — 442 / 447 ✓. 4 ჩავარდნა (`test/boot.test.js` × 3, `test/deploy/backup.test.js` × 1) ამ ცვლილებამდეც იგივეა (Windows: ფაილის უფლება `0600`, SIGTERM-ის კოდი); `test/ui/forms-http.test.jsx` — სრულ გაშვებაში timeout, ცალკე ✓ 4 / 4.
+- `npm run build` + check-dist — ✓.
+- **არ გაშვებულა:** `npm run audit` (Chromium, axe × 3 თემა × 1440 / 390) და `npm run smoke:local` — `scripts/audit.py` განახლებულია და `py_compile`-ს გადის, მაგრამ ბრაუზერში ეს ცვლილება არ შემოწმებულა.
+
+### ღია საკითხები
+
+1. ხელმისაწვდომობის განცხადება: 1.2.2-ის გამონაკლისი ვიდეოზე (project-context §9 #25).
+2. მოძველებული `Video.captions` და VTT-ის ატვირთვის ტიპის სრული ამოღება (spec, `files.js`, `media.kind: track`, რეესტრის ჩანაწერები) — მიგრაციას და წარმოების ბაზის მონაცემის წაშლას მოითხოვს; ცალკე ნაბიჯი, მომხმარებლის დასტურით.
+3. დაფები (VideosPage / ContentKit): CC ჩიპი, სუბტიტრის ზოლი და ბარათის „CC“ ნიშანი დაფებზე ისევ ხატია.
+4. `Context`-ის `project-context.md` — რეპოს ასლი (`docs/project-context.md`) განახლებულია; Context-ში ასატვირთია.
+
+## ვიდეოს ტრანსკრიპტის ამოღება (2026-12-14)
+
+მომხმარებლის მოთხოვნა: სუბტიტრების ამოღების შემდეგ ვიდეოს ქვემოთ ღილაკი „ტრანსკრიპტი“ და მისი პანელი დარჩა — ისიც ამოღებულია, იმავე წესით (ქცევა ბოლომდე, მონაცემის წაშლის გარეშე).
+
+### რა ამოვიდა
+
+| სად | რა |
+|---|---|
+| ფლეიერი (`VideoPlayer.jsx`) | ღილაკი „ტრანსკრიპტი“ (სრული რიგი, „მეტი“, facade, „მზადდება“ / მიუწვდომელი), პანელი `Transcript` (ფაილი წაშლილია), prop `transcriptHeadingLevel` |
+| `components/media/` | `Transcript.jsx`, `currentLineIndex`; `transcript-utils.js` → `duration-utils.js` (`durationAttribute` რჩება — `VideoStage`); `media.css`-ის `.mc-transcript*`, `.mc-player__chevron` |
+| ტექსტები (ka + en) | `player.transcript*`, `descriptionPrefix`, `jumpTo`, `speaker`, `checks.transcript*`; `pendingText` / `pendingLink` / `unavailable` / `mediaError` ტრანსკრიპტს აღარ ახსენებს; `videos.lead`, `home.videosLead` |
+| ადმინი | სქემის სექცია „ტრანსკრიპტი“ (repeater + „VTT-დან იმპორტი“), `importVtt`, ჩეკლისტის წესი `transcriptMissing`, ლექსიკონის შესაბამისი გასაღებები |
+| საერთო წესი | `validate.js`: `transcriptMissing` / `transcriptOrder` — ვიდეო ტრანსკრიპტის გარეშე ქვეყნდება (mock და სერვერი); `vtt.js`: `parseVtt`, `parseTimestamp` |
+| mock | ვიდეოებს `transcript` აღარ აქვს (არც ინგლისური თარგმანი) |
+| `openapi.yaml` | `Video.required`-იდან `transcript` ამოღებულია; `VideoProps.transcript` — `deprecated` |
+| `scripts/audit.py` | ტრანსკრიპტის ნაბიჯები → შემოწმება `transcriptUi` (ღილაკი / პანელი = 0) |
+
+### რა რჩება
+
+- `Video.transcript` / `TranscriptLine` — spec-სა და typedef-ში მოძველებული არასავალდებულო ველი: ადრე შენახული მასალა ვალიდურია, რედაქტორში არ ჩანს და შენახვისას უცვლელი რჩება (ტესტი); მიგრაცია არ არის.
+- ხატულა `transcript` `icons.svg`-ში (ხატულების წყარო; კოდი აღარ იყენებს).
+- აუდიოაღწერა (`adId` ან `visualInAudio`) — უცვლელი, ბლოკერი.
+
+### გადახვევები
+
+- `home.videosLead` — „შშმ პირების მიღწევები და ცხოვრებისეული გამოცდილება — მათივე ხმით.“ (წინა ტექსტი ტრანსკრიპტს ჰპირდებოდა).
+- **WCAG:** მეტყველებიან ვიდეოს ტექსტური ალტერნატივა აღარ აქვს — 1.2.2 (A) არ სრულდება და ტრანსკრიპტიც არ არის; ყრუ და სმენადაქვეითებული მომხმარებლისთვის ვიდეოს შინაარსი მიუწვდომელია. CLAUDE.md-ის წესი „ტრანსკრიპტი დროის ნიშნულებით“ ამოღებულია (მომხმარებლის გადაწყვეტილება).
+
+### Gate
+
+- `eslint src server scripts --max-warnings=0`, `prettier --check` — ✓, გარდა `server/check-db.mjs`-ისა (ამ ცვლილებამდეც ასე იყო).
+- frontend-ის ტესტები — ✓ სამ ჯგუფად (`--maxWorkers=2`): მედია / კონტენტი / i18n / სტილები / ვიდეოები 424, ადმინი 127, გვერდები / გარსი / UI / hooks / theme-boot 283 (ჯგუფები `features/videos`-ში იკვეთება).
+- სერვერის ტესტები — 443 / 447 ✓; 4 ჩავარდნა (`test/boot.test.js` × 3, `test/deploy/backup.test.js` × 1) იგივეა, რაც ამ ცვლილებამდე (Windows).
+- `npm run build` + check-dist — ✓.
+- **არ გაშვებულა:** `npm run audit` (Python Playwright ამ მანქანაზე არ არის) და `npm run smoke:local`; `scripts/audit.py` — მხოლოდ `py_compile`.
+
+### ღია საკითხები
+
+- ხელმისაწვდომობის განცხადება: ვიდეოს სუბტიტრი და ტრანსკრიპტი — გამონაკლისად.
+- დიზაინის დაფებზე (VideosPage, AdminPanel) ტრანსკრიპტი და CC ჯერ ისევ ჩანს.
+- `Video.captions` / `Video.transcript`-ისა და VTT-ის ატვირთვის ტიპის სრული წაშლა — მიგრაციით, მომხმარებლის დადასტურების შემდეგ (წარმოების ბაზიდან მონაცემს შლის).

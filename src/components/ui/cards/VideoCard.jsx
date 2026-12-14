@@ -10,11 +10,12 @@ import { cx } from '../utils.js';
 import VisuallyHidden from '../VisuallyHidden.jsx';
 
 /**
- * ვიდეოს ბარათი (`VideoSummary`): კადრი 16:9, ხანგრძლივობა, CC ნიშანი, ავტორი.
+ * ვიდეოს ბარათი (`VideoSummary`): კადრი 16:9, ხანგრძლივობა, ავტორი (CC ნიშანი ამოღებულია —
+ * სუბტიტრების ფუნქცია აღარ არის).
  * F10: კადრი YouTube-იდანაა (`youtubeId` → `i.ytimg.com`, maxres → hq, `alt=""` — სათაური ბარათზეა,
  * `loading="lazy"`); id-ის ჩანაცვლებაზე — წყვეტილი ჩარჩო. ჟესტური ენის ნიშანი ამოღებულია (B0).
- * ნიშნები კადრზეა — ფოტოს ფერისგან დამოუკიდებლად იკითხება (ფიქსირებული წყვილები
- * #FFFFFF / #0B2545 15.39:1 და #0A1D38 / #FFFFFF 16.86:1); ეკრანის მკითხველი სრულ სიტყვებს ისმენს.
+ * ხანგრძლივობის ნიშანი კადრზეა — ფოტოს ფერისგან დამოუკიდებლად იკითხება (ფიქსირებული წყვილი);
+ * ეკრანის მკითხველი სრულ სიტყვებს ისმენს.
  * hover / ფოკუსი: დაკვრის წრე (დეკორატიული, `aria-hidden`).
  * `onSelect` — ღილაკი (ვიდეო იმავე გვერდის ფლეიერში ირთვება, F7); სხვაგვარად ბმული `to`.
  * ბარათი ვიდეოს თავისით არასოდეს რთავს — ის მხოლოდ ფლეიერისკენ მიდის.
@@ -22,7 +23,7 @@ import VisuallyHidden from '../VisuallyHidden.jsx';
  * F5:
  * - `eyebrow` — წარწერა კატეგორიის ნაცვლად („კვირის ვიდეო“);
  * - `feature` — დაკვრის წრე მუდმივად ჩანს და დიდია (ჰეროს ბარათი, HomePage დაფა);
- * - `layout="row"` — კადრი მარცხნივ (მცირე სია): კადრზე მხოლოდ ხანგრძლივობაა, CC / აუდიოაღწერა
+ * - `layout="row"` — კადრი მარცხნივ (მცირე სია): კადრზე მხოლოდ ხანგრძლივობაა, აუდიოაღწერა
  *   ეკრანის მკითხველისთვის მეტაში რჩება; ჩანაცვლების ჩარჩოში მხოლოდ „[ვიდეოს კადრი]“;
  * - `showExcerpt={false}` — მოკლე აღწერის გარეშე.
  *
@@ -54,10 +55,7 @@ export default function VideoCard({
   const { slug, title, excerpt, category, person, duration } = video;
   const poster = youtubePoster(video.youtubeId);
   const row = layout === 'row';
-  const features = [
-    video.hasCaptions && t('player.captions'),
-    video.hasAudioDescription && t('player.audioDescription'),
-  ].filter(Boolean);
+  const features = [video.hasAudioDescription && t('player.audioDescription')].filter(Boolean);
   const media = (
     <div className={cx('mc-video-thumb', feature && 'mc-video-thumb--feature')}>
       <Media
@@ -68,11 +66,6 @@ export default function VideoCard({
         decorative
         compact={row}
       />
-      {!row && (
-        <span className="mc-video-thumb__badges" aria-hidden="true">
-          {video.hasCaptions && <span className="mc-thumb-badge">{t('videos.badgeCaptions')}</span>}
-        </span>
-      )}
       <span className="mc-thumb-badge mc-thumb-badge--time" aria-hidden="true">
         {formatDuration(duration)}
       </span>

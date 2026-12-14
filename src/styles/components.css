@@ -421,7 +421,7 @@
     background-color: var(--mc-pressed);
     color: var(--mc-pressed-ink);
   }
-  /* F7: გასაშლელი ჩიპი (ფლეიერის „ტრანსკრიპტი“) — გახსნილი = არჩეულის სახე */
+  /* F7: გასაშლელი ჩიპი (`aria-expanded`) — გახსნილი = არჩეულის სახე */
   .mc-chip:is([aria-pressed='true'], [aria-expanded='true']) {
     background-color: var(--mc-ink);
     border-color: var(--mc-ink);
@@ -625,13 +625,6 @@
   /* ვიდეოს კადრი: ნიშნები ფოტოზე — ფიქსირებული წყვილები */
   .mc-video-thumb {
     position: relative;
-  }
-  .mc-video-thumb__badges {
-    position: absolute;
-    top: 0.75rem;
-    left: 0.75rem;
-    display: flex;
-    gap: 0.375rem;
   }
   .mc-thumb-badge {
     padding: 0.125rem 0.5rem;

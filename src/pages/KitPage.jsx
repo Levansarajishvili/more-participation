@@ -109,13 +109,11 @@ const UI_GLYPHS = [
 const KIT_TONES = /** @type {const} */ ({ light: 'navy', dark: 'orange', contrast: 'alt' });
 
 /**
- * F7: ფლეიერი სატესტო წყაროთი — მართვის ყველა ელემენტი ფაილის გარეშე (ტრანსკრიპტი, სუბტიტრი).
+ * F7: ფლეიერი სატესტო წყაროთი — მართვის ყველა ელემენტი ფაილის გარეშე.
  * @param {{ video: import('@/content/model.js').Video }} props
  */
 function KitPlayer({ video }) {
-  const [{ source }] = useState(() =>
-    createFakeSource({ currentTime: 83, started: true, caption: '[სუბტიტრი: მონაწილის სიტყვები]' }),
-  );
+  const [{ source }] = useState(() => createFakeSource({ currentTime: 83, started: true }));
   return <VideoPlayer video={withFiles(video)} source={source} />;
 }
 
@@ -816,7 +814,7 @@ export default function KitPage() {
       <KitSection
         id="kit-f7-media"
         title="F7: Slider, VideoPlayer"
-        note="სლაიდერი: ← → Home End ფოკუსისას, ყდის tone თემით არ იცვლება (ღია — navy, მუქი — orange, კონტრასტი — alt). ფლეიერი: სატესტო წყარო (ფაილის გარეშე, სუბტიტრი ჩართულია) და „ვიდეო ფაილი მზადდება“; ვიწრო სვეტში კომპაქტური განლაგებაა."
+        note="სლაიდერი: ← → Home End ფოკუსისას, ყდის tone თემით არ იცვლება (ღია — navy, მუქი — orange, კონტრასტი — alt). ფლეიერი: სატესტო წყარო (ფაილის გარეშე) და „ვიდეო ფაილი მზადდება“; ვიწრო სვეტში კომპაქტური განლაგებაა."
       >
         {(theme) =>
           media.data ? (

@@ -43,51 +43,52 @@ describe('validateContent', () => {
     expect(issues[0].message).toBe('ფოტოს alt-ტექსტი შესავსებია (სავალდებულო)');
   });
 
-  it('F10 ვიდეო: წყარო, ქართული სუბტიტრი, ტრანსკრიპტი, აუდიოაღწერა — ბლოკერი; ჟესტური ენა აღარ მოწმდება', () => {
+  it('F10 ვიდეო: წყარო, აუდიოაღწერა — ბლოკერი; ჟესტური ენა, სუბტიტრი და ტრანსკრიპტი აღარ მოწმდება', () => {
     const data = fresh();
+    // სუბტიტრების ფუნქცია ამოღებულია: ველის არარსებობა, ცარიელი მასივი და ძველი ბილიკი — შენიშვნა არ არის
+    expect(data.videos[0]).not.toHaveProperty('captions');
     data.videos[0].captions = [];
+    data.videos[5].captions = [
+      { kind: 'captions', srclang: 'ka', label: 'ქართული', src: null, default: false, cues: 0 },
+    ];
+    // ტრანსკრიპტის ფუნქცია ამოღებულია: ველის არარსებობა, ცარიელი მასივი და ძველი (არეული) სტრიქონები — შენიშვნა არ არის
+    expect(data.videos[0]).not.toHaveProperty('transcript');
     data.videos[1].transcript = [];
     delete data.videos[2].youtube.adId;
     data.videos[3].youtube = /** @type {any} */ ({ id: '' });
     data.videos[3].visualInAudio = true;
-    data.videos[4].transcript[2].start = 99_999;
-    data.videos[5].captions[0].default = false;
+    data.videos[4].transcript = [
+      { start: 99_999, kind: 'speech', text: '' },
+      { start: 1, kind: 'speech', text: '[ძველი სტრიქონი]' },
+    ];
     expect(codes(validateContent(data))).toEqual([
-      'error:video:captions:captionsMissing',
-      'error:video:transcript:transcriptMissing',
       'error:video:youtube.adId:audioDescriptionMissing',
       'error:video:youtube.id:youtubeMissing',
-      'error:video:transcript:transcriptOrder',
-      'error:video:captions:captionsDefault',
     ]);
   });
 
-  it('F10 ვიდეო: id-ის ფორმატი, ვერსია = მთავარი, VTT-ის მეტა (ცარიელი, ვიდეოზე გრძელი), დუბლიკატი', () => {
+  it('F10 ვიდეო: id-ის ფორმატი, ვერსია = მთავარი, დუბლიკატი; ძველი VTT-ის მეტა (ვიდეოზე გრძელი) არ მოწმდება', () => {
     const data = fresh();
     data.videos[0].youtube = { id: 'https://youtu.be/x', adId: 'short' };
     data.videos[1].youtube = { id: 'M7lc1UVf-VE', adId: 'M7lc1UVf-VE' };
-    data.videos[2].captions[0] = { ...data.videos[2].captions[0], cues: 0 };
-    data.videos[3].captions.push({
-      kind: 'subtitles',
-      srclang: 'en',
-      label: 'English',
-      src: null,
-      default: false,
-      cues: 4,
-      end: data.videos[3].duration + 5,
-    });
+    data.videos[3].captions = [
+      {
+        kind: 'subtitles',
+        srclang: 'en',
+        label: 'English',
+        src: null,
+        default: false,
+        cues: 4,
+        end: data.videos[3].duration + 5,
+      },
+    ];
     data.videos[4].youtube = { id: 'M7lc1UVf-VE', adId: 'dQw4w9WgXcQ' };
     expect(codes(validateContent(data))).toEqual([
       'error:video:youtube.id:youtubeInvalid',
       'error:video:youtube.adId:youtubeInvalid',
       'error:video:youtube.adId:audioDescriptionSame',
-      'error:video:captions:captionsEmpty',
-      'error:video:captions:captionsLength',
       `warning:video:youtube.id:youtubeDuplicate`,
     ]);
-    // ზღვარი: ხანგრძლივობა + 1 წმ
-    data.videos[3].captions[1].end = data.videos[3].duration + 1;
-    expect(codes(validateContent(data))).not.toContain('error:video:captions:captionsLength');
   });
 
   it('სტატიის ტექსტი: H3 H2-მდე, არააღწერითი ბმული, გატეხილი შიდა ბმული', () => {
@@ -148,10 +149,10 @@ describe('validateContent', () => {
   it('reportContentIssues: ჯამი + თითო შენიშვნა console.warn-ით', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const data = fresh();
-    data.videos[0].captions = [];
+    delete data.videos[0].youtube.adId;
     reportContentIssues(validateContent(data));
     expect(warn).toHaveBeenCalledTimes(2);
     expect(warn.mock.calls[0][0]).toBe('[content] კონტენტის შემოწმება: 1 შენიშვნა');
-    expect(warn.mock.calls[1][0]).toMatch(/video\/.+ · captions — ვიდეოს სუბტიტრები/);
+    expect(warn.mock.calls[1][0]).toMatch(/video\/.+ · youtube\.adId — ვიდეოს აუდიოაღწერა აკლია/);
   });
 });

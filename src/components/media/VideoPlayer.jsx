@@ -1,4 +1,3 @@
-import { contentLang as contentLangOf } from '@/content/localize.js';
 import { useCallback, useEffect, useEffectEvent, useId, useRef, useState } from 'react';
 
 import {
@@ -14,13 +13,11 @@ import {
 } from '@/components/ui/index.js';
 import { cx } from '@/components/ui/utils.js';
 import { formatDuration, formatNumber, t } from '@/i18n/index.js';
-import { getLocale } from '@/i18n/locale.js';
 
 import { RATES, SEEK_STEP } from './native-controller.js';
 import { usePlayerPrefs } from './player-prefs.js';
 import ProgressSlider from './ProgressSlider.jsx';
 import { describeSource, resolveSource } from './sources.js';
-import Transcript from './Transcript.jsx';
 import { usePlayback, usePlayerLayout } from './usePlayback.js';
 
 import './media.css';
@@ -43,19 +40,17 @@ const FIELD = 'input, select, textarea, [contenteditable="true"]';
  * - F10 facade: YouTube-ის ვიდეოზე ჯერ კადრი + ღილაკი „ვიდეოს ჩართვა“ (სახელში სათაური);
  *   IFrame API და iframe მხოლოდ დაჭერის შემდეგ, მერე — `playVideo()`; ფოკუსი ჩვენს „ჩართვა / პაუზაზე“
  *   გადადის. ბრაუზერმა თუ არ დაუშვა — სტატუსი „დააჭირე „ჩართვას““ (ავტოდაკვრა არ არის).
- * - მართვა: ჩართვა / პაუზა, პროგრესი (`role="slider"`, „01:23 / 04:56“), ხმა, სუბტიტრები, ჟესტური ენა
- *   (მხოლოდ native — YouTube-ზე ჩიპი არ არის), აუდიოაღწერა, ტრანსკრიპტი (ნიშნული → seek),
- *   სიჩქარე, სრული ეკრანი (ჩვენს wrapper-ზე — სუბტიტრის ზოლიც ჩანს).
- * - სუბტიტრები ნაგულისხმევად ჩართულია: native — overlay კადრზე; YouTube — ზოლი კადრის ქვეშ
- *   (iframe-ზე არაფერი დევს). rem — თავსებადობის მენიუს შრიფტს მიჰყვება; #0A1D38 / #FFFFFF 16.86:1,
- *   კონტრასტის თემაში #000000 / #FFFFFF + 2px კონტური.
+ * - მართვა: ჩართვა / პაუზა, პროგრესი (`role="slider"`, „01:23 / 04:56“), ხმა, ჟესტური ენა
+ *   (მხოლოდ native — YouTube-ზე ჩიპი არ არის), აუდიოაღწერა, სიჩქარე, სრული ეკრანი (ჩვენს
+ *   wrapper-ზე).
+ * - სუბტიტრებისა და ტრანსკრიპტის ფუნქცია ამოღებულია (2026-12-14): ღილაკი, ზოლი / overlay,
+ *   მალსახმობი და ტრანსკრიპტის პანელი არ არის. iframe-ზე არაფერი დევს (YouTube RMF).
  * - კლავიატურა მხოლოდ ფლეიერში ფოკუსისას: Space (ფლეიერზე / კადრზე) ან K — ჩართვა / პაუზა
- *   (facade-ზე — ჩართვა), ← → — 5 წამი, M — ხმა, C — სუბტიტრები. `KeyboardEvent.code`-ით.
+ *   (facade-ზე — ჩართვა), ← → — 5 წამი, M — ხმა. `KeyboardEvent.code`-ით.
  * - განლაგება სიგანით (`usePlayerLayout`): `full` — ორი რიგი; `compact` (390, 200%) — მთავარი რიგი
  *   + „მეტი“ (§10).
- * - წყაროს გარეშე (`canPlay` = false): კადრის ჩანაცვლება, მიზეზი ტექსტით, ჩართვა — `aria-disabled`;
- *   ტრანსკრიპტი გახსნილია. მიუწვდომელი ვიდეო (YouTube-ის შეცდომა / API) — „ვიდეო ამჟამად
- *   მიუწვდომელია“ + ტრანსკრიპტი.
+ * - წყაროს გარეშე (`canPlay` = false): კადრის ჩანაცვლება, მიზეზი ტექსტით, ჩართვა — `aria-disabled`.
+ *   მიუწვდომელი ვიდეო (YouTube-ის შეცდომა / API) — „ვიდეო ამჟამად მიუწვდომელია“.
  * - ავტოდაკვრა არასოდეს.
  *
  * გვერდი ფლეიერს `key={video.slug}`-ით სვამს — სხვა ვიდეო = ახალი ფლეიერი.
@@ -65,20 +60,11 @@ const FIELD = 'input, select, textarea, [contenteditable="true"]';
  * @param {VideoSourceAdapter} [props.source]          ნაგულისხმევი `resolveSource(video)`
  * @param {'full' | 'compact'} [props.layout]          ტესტი / `/__kit`; ნაგულისხმევად — სიგანით
  * @param {import('react').RefObject<HTMLDivElement | null>} [props.playerRef]  ფოკუსისთვის (`?video=`)
- * @param {'h2' | 'h3' | 'h4'} [props.transcriptHeadingLevel='h3']
  * @param {string} [props.className]
  */
-export default function VideoPlayer({
-  video,
-  source,
-  layout: forcedLayout,
-  playerRef,
-  transcriptHeadingLevel = 'h3',
-  className,
-}) {
+export default function VideoPlayer({ video, source, layout: forcedLayout, playerRef, className }) {
   const adapter = source ?? resolveSource(video);
-  const locale = getLocale();
-  const info = describeSource(adapter, video, locale);
+  const info = describeSource(adapter, video);
   const { features } = info;
   const playable = adapter.canPlay(video);
   const MediaView = adapter.Media;
@@ -100,38 +86,29 @@ export default function VideoPlayer({
 
   const baseId = useId();
   const ids = {
-    transcript: `${baseId}-transcript`,
     hint: `${baseId}-hint`,
     more: `${baseId}-more`,
     pending: `${baseId}-pending`,
     facade: `${baseId}-facade`,
     volume: `${baseId}-volume`,
     speed: `${baseId}-speed`,
-    noteCaptions: `${baseId}-note-cc`,
     noteSign: `${baseId}-note-sign`,
     noteAd: `${baseId}-note-ad`,
   };
 
-  const [transcriptOpen, setTranscriptOpen] = useState(!playable);
   const [moreOpen, setMoreOpen] = useState(false);
-  const [caption, setCaption] = useState('');
   const [announcement, setAnnouncement] = useState('');
   const [fullscreen, setFullscreen] = useState(false);
 
-  const hasCaptions = features.captions && !playback.captionsFailed;
   const signSupported = features.sign !== null;
   const hasSign = Boolean(features.sign);
   const hasAd = features.audioDescription;
-  const captionsOn = live && hasCaptions && prefs.captions;
   const signOn = live && hasSign && prefs.sign;
   const adOn = live && hasAd && prefs.audioDescription;
-  const band = info.captionPlacement === 'band';
 
-  useEffect(() => controller?.setCaptions(captionsOn), [controller, captionsOn]);
   useEffect(() => controller?.setSignLanguage(signOn), [controller, signOn]);
   useEffect(() => controller?.setAudioDescription(adOn), [controller, adOn]);
   useEffect(() => controller?.setRate(prefs.rate), [controller, prefs.rate]);
-  useEffect(() => (controller ? controller.onCaption(setCaption) : undefined), [controller]);
 
   /* ─── F10: facade → ჩართვა; მიუწვდომელი; ბრაუზერმა დაკვრა არ დაუშვა ─── */
   const activate = () => {
@@ -146,7 +123,6 @@ export default function VideoPlayer({
   // controller-ის მდგომარეობის ცვლილება → ფლეიერის მდგომარეობა (render-ის დროს, effect-ის გარეშე)
   if (live && playback.unavailable && !failed) {
     setFailed(true);
-    setTranscriptOpen(true);
     setAnnouncement('');
   }
   const blocked = live && Boolean(playback.blocked);
@@ -193,15 +169,6 @@ export default function VideoPlayer({
     if (announce)
       setAnnouncement(t(playback.muted ? 'player.announce.unmuted' : 'player.announce.muted'));
   };
-  const toggleCaptions = (/** @type {boolean} */ announce = false) => {
-    if (!hasCaptions) return;
-    setPrefs({ captions: !prefs.captions });
-    if (announce) {
-      setAnnouncement(
-        t(prefs.captions ? 'player.announce.captionsOff' : 'player.announce.captionsOn'),
-      );
-    }
-  };
   /** @param {boolean} on */
   const setAudioDescription = (on) => {
     if (!hasAd) return;
@@ -241,8 +208,6 @@ export default function VideoPlayer({
       seek(playback.currentTime + delta, true);
     } else if (code === 'KeyM') {
       toggleMute(true);
-    } else if (code === 'KeyC') {
-      toggleCaptions(true);
     } else {
       return;
     }
@@ -269,10 +234,8 @@ export default function VideoPlayer({
   /* ─── მიუწვდომელი ფუნქციის მიზეზი ─── */
   const adNote = features.adReason === 'inAudio' ? 'player.adInAudio' : 'player.adVersionMissing';
   const adNoteText = t(signSupported ? 'player.adMissing' : adNote);
-  const captionsNote = playback.captionsFailed ? 'player.captionsFailed' : 'player.captionsMissing';
   const notes = live
     ? [
-        !hasCaptions && { id: ids.noteCaptions, text: t(captionsNote) },
         signSupported && !hasSign && { id: ids.noteSign, text: t('player.signMissing') },
         !hasAd && { id: ids.noteAd, text: adNoteText },
       ].filter(Boolean)
@@ -305,19 +268,6 @@ export default function VideoPlayer({
       size="sm"
       onClick={toggleFullscreen}
     />
-  );
-  const transcriptToggle = (
-    <button
-      type="button"
-      className="mc-chip mc-player__chip"
-      aria-expanded={transcriptOpen}
-      aria-controls={ids.transcript}
-      onClick={() => setTranscriptOpen((open) => !open)}
-    >
-      <Icon name="transcript" size="1.125em" />
-      <span>{t('player.transcript')}</span>
-      <Icon name="chevron-down" size="1.125em" className="mc-player__chevron" />
-    </button>
   );
   const speedSelect = (
     <span className="mc-player__speed">
@@ -353,7 +303,6 @@ export default function VideoPlayer({
   );
   let pendingText = t(info.pendingText);
   if (failed) pendingText = t('player.unavailable');
-  const captionLang = features.captionLang !== locale ? features.captionLang : undefined;
 
   return (
     <div className={cx('mc-player-wrap', className)}>
@@ -379,7 +328,6 @@ export default function VideoPlayer({
                 signVisible={signOn}
                 autoStart={activated}
                 audioDescription={adOn}
-                captionSrc={features.captionTrack?.src ?? null}
               />
             </>
           )}
@@ -421,17 +369,7 @@ export default function VideoPlayer({
               </button>
             </>
           )}
-          {!band && captionsOn && caption && (
-            <div className="mc-player__captions" data-sign={signOn || undefined}>
-              <p className="mc-player__caption">{caption}</p>
-            </div>
-          )}
         </div>
-        {band && captionsOn && (
-          <div className="mc-player__band" lang={captionLang}>
-            <p className="mc-player__band-text">{caption}</p>
-          </div>
-        )}
 
         <div role="group" aria-label={t('player.label')} className="mc-player__controls">
           {live && (
@@ -478,27 +416,8 @@ export default function VideoPlayer({
               </div>
               <div className="mc-player__row mc-player__row--tools">
                 {compact && playButton}
-                {compact ? (
-                  <Chip
-                    pressed={captionsOn}
-                    className="mc-player__chip"
-                    onClick={() => toggleCaptions()}
-                    {...unavailable(hasCaptions, ids.noteCaptions)}
-                  >
-                    {/* label-in-name: ხილული „CC“ სახელის თავშია — „CC სუბტიტრები“ */}
-                    {t('player.captionsShort')}{' '}
-                    <VisuallyHidden>{t('player.captions')}</VisuallyHidden>
-                  </Chip>
-                ) : (
+                {!compact && (
                   <>
-                    <Chip
-                      pressed={captionsOn}
-                      className="mc-player__chip"
-                      onClick={() => toggleCaptions()}
-                      {...unavailable(hasCaptions, ids.noteCaptions)}
-                    >
-                      {t('player.captions')}
-                    </Chip>
                     {signSupported && (
                       <Chip
                         pressed={signOn}
@@ -517,7 +436,6 @@ export default function VideoPlayer({
                     >
                       {t('player.audioDescription')}
                     </Chip>
-                    {transcriptToggle}
                   </>
                 )}
                 <span className="mc-player__spacer" />
@@ -570,7 +488,6 @@ export default function VideoPlayer({
                     icon="volume-off"
                     onChange={(on) => controller?.setMuted(on)}
                   />
-                  {transcriptToggle}
                   <Select
                     label={t('player.speed')}
                     options={RATES.map((rate) => ({ id: String(rate), label: rateLabel(rate) }))}
@@ -579,12 +496,12 @@ export default function VideoPlayer({
                   />
                 </div>
               )}
-              {(playback.loading || notes.length > 0) && (
+              {(playback.loading || (!compact && notes.length > 0)) && (
                 <ul className="mc-player__notes" role="list">
                   {playback.loading && <li>{t('player.loading')}</li>}
-                  {notes
-                    .filter((note) => !compact || note.id === ids.noteCaptions)
-                    .map((note) => (
+                  {/* კომპაქტურში მიზეზი გადამრთველთანაა (`disabledReason`, „მეტი“) */}
+                  {!compact &&
+                    notes.map((note) => (
                       <li key={note.id} id={note.id}>
                         {note.text}
                       </li>
@@ -598,7 +515,6 @@ export default function VideoPlayer({
               <p id={ids.facade} className="mc-player__pending">
                 {t('player.facadeNote')}
               </p>
-              {transcriptToggle}
             </div>
           )}
           {!live && !waitingFacade && (
@@ -607,7 +523,6 @@ export default function VideoPlayer({
               <p id={ids.pending} className="mc-player__pending">
                 {pendingText}
               </p>
-              {transcriptToggle}
             </div>
           )}
         </div>
@@ -622,17 +537,6 @@ export default function VideoPlayer({
           {t('player.keyboardHint')}
         </p>
       )}
-      <Transcript
-        contentLang={contentLangOf(video)}
-        id={ids.transcript}
-        lines={video.transcript}
-        currentTime={playback.currentTime}
-        highlight={playback.started}
-        onSeek={live ? (seconds) => seek(seconds, true) : null}
-        hidden={!transcriptOpen}
-        headingLevel={transcriptHeadingLevel}
-        className="mc-player__transcript"
-      />
     </div>
   );
 }

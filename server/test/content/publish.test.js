@@ -55,18 +55,11 @@ describe('B4: გამოქვეყნების ბლოკერი ს�
     expect((await a.get(`${ADMIN}/items/a-002/versions`)).json()).toHaveLength(1);
   });
 
-  it('ქართული სუბტიტრის გარეშე → 422 `captions` (captionsMissing); სუბტიტრით — ქვეყნდება', async () => {
+  it('სუბტიტრი აღარ მოითხოვება (ფუნქცია ამოღებულია): ვიდეო `captions`-ის გარეშე ქვეყნდება', async () => {
     const a = await signedIn(EDITOR_EMAIL);
     const record = (await a.get(`${ADMIN}/items/v-001`)).json();
+    expect(record.item).not.toHaveProperty('captions');
     const youtube = { id: YT, adId: YT_AD };
-    const res = await a.post(`${ADMIN}/items/v-001/publish`, {
-      version: record.version,
-      data: { ...record.item, youtube, captions: [] },
-    });
-    expect(res.statusCode).toBe(422);
-    expect(res.json().fields).toEqual({
-      captions: expect.objectContaining({ code: 'captionsMissing' }),
-    });
     const ok = await a.post(`${ADMIN}/items/v-001/publish`, {
       version: record.version,
       data: { ...record.item, youtube },
@@ -76,6 +69,7 @@ describe('B4: გამოქვეყნების ბლოკერი ს�
       version: record.version + 1,
       item: { status: 'published', youtube },
     });
+    expect(ok.json().item).not.toHaveProperty('captions');
   });
 
   it('`[ჩანაცვლება]` YouTube-ის id-ში → 422 `youtubeInvalid` (სერვერი; mock dev-ში უშვებს)', async () => {

@@ -1,9 +1,9 @@
 /**
  * ხელმისაწვდომობის ჩეკლისტი (ATAG 2.0 Part B) — `validate.js`-ის წესებზე, ცოცხლად.
  * - ბლოკავს: სავალდებულო ველები, alt, სათაურების იერარქია, აღწერითი ბმული, ვიდეოს წყარო
- *   (YouTube-ის id, F10), ქართული სუბტიტრი (VTT: ნაგულისხმევი, ცარიელი არ არის, ვიდეოზე გრძელი არ
- *   არის), ტრანსკრიპტი, აუდიოაღწერა (YouTube-ვერსია ან „ვიზუალური ინფორმაცია აუდიოშიცაა“), მარტივი
- *   ენა, ღონისძიების ხელმისაწვდომობა;
+ *   (YouTube-ის id, F10), აუდიოაღწერა (YouTube-ვერსია ან „ვიზუალური ინფორმაცია აუდიოშიცაა“),
+ *   მარტივი ენა, ღონისძიების ხელმისაწვდომობა (ვიდეოს სუბტიტრისა და ტრანსკრიპტის წესები
+ *   ამოღებულია — 2026-12-14);
  * - აფრთხილებს: PDF/UA (ჟესტური ენის ვერსია B0-დან არ კეთდება — წესი ამოღებულია);
  * - ინფორმაციული: კონტრასტი ≥ 7:1 (ფერის არჩევა რედაქტორში არ არსებობს), ხმოვანი ვერსია.
  *
@@ -39,16 +39,6 @@ export const RULES = Object.freeze({
   headingOrder: { id: 'headingOrder', level: 'block', codes: ['headingOrder'] },
   linkText: { id: 'linkText', level: 'block', codes: ['linkText', 'linkBroken'] },
   videoSource: { id: 'videoSource', level: 'block', codes: ['youtubeMissing', 'youtubeInvalid'] },
-  captionsMissing: {
-    id: 'captionsMissing',
-    level: 'block',
-    codes: ['captionsMissing', 'captionsDefault', 'captionsEmpty', 'captionsLength'],
-  },
-  transcriptMissing: {
-    id: 'transcriptMissing',
-    level: 'block',
-    codes: ['transcriptMissing', 'transcriptOrder'],
-  },
   audioDescriptionMissing: {
     id: 'audioDescriptionMissing',
     level: 'block',

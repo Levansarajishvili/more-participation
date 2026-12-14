@@ -1,6 +1,7 @@
 /**
- * F10: WebVTT — ერთი პარსერი ადმინისთვის (სუბტიტრის ატვირთვა, ტრანსკრიპტის იმპორტი), საჯარო
- * ფლეიერისთვის (YouTube-ის ვიდეოს სუბტიტრი ზოლში) და B5-ის სერვერისთვის.
+ * F10: WebVTT — B5-ის სერვერის (და ადმინის mock-ის) შემოწმება ატვირთულ VTT ფაილზე. ვიდეოს
+ * სუბტიტრებისა და ტრანსკრიპტის ფუნქცია ამოღებულია (2026-12-14): ფლეიერი VTT-ს აღარ კითხულობს,
+ * რედაქტორში სუბტიტრის ველი და ტრანსკრიპტის იმპორტი არ არის.
  *
  * `parseCaptions(text)` მკაცრია — ატვირთვისას ფაილი, რომელიც ვერ გაივლის, არ ინახება და შეცდომა
  * სტრიქონის ნომრით ჩანს: თავსართი `WEBVTT`, დროის სტრიქონი `00:00:01.000 --> 00:00:04.000`,
@@ -39,17 +40,6 @@ export function parseCueTime(value) {
   if (!match) return Number.NaN;
   const [, h = '0', m, s, ms] = match;
   return Number(h) * 3600 + Number(m) * 60 + Number(s) + Number(ms) / 1000;
-}
-
-/**
- * თავისუფალი დრო (`00:01:02.500`, `01:02.500`, `62`) → წამი — ტრანსკრიპტის იმპორტისთვის.
- * @param {string} value
- * @returns {number}
- */
-export function parseTimestamp(value) {
-  const parts = value.trim().split(':').map(Number);
-  if (parts.some((n) => Number.isNaN(n))) return Number.NaN;
-  return parts.reduce((total, n) => total * 60 + n, 0);
 }
 
 /**
@@ -149,55 +139,4 @@ export function summarizeCues(cues) {
     cues: cues.length,
     end: Math.round(cues.reduce((max, cue) => Math.max(max, cue.end), 0) * 1000) / 1000,
   };
-}
-
-/**
- * მიმდინარე სუბტიტრი: ყველა cue, რომლის `start ≤ დრო < end` (რამდენიმე — ახალ ხაზზე).
- * @param {Cue[]} cues   დალაგებული `start`-ით
- * @param {number} time
- * @returns {string}
- */
-export function cueAt(cues, time) {
-  if (!Number.isFinite(time)) return '';
-  /** @type {string[]} */
-  const active = [];
-  for (const cue of cues) {
-    if (cue.start > time) break;
-    if (time < cue.end && cue.text) active.push(cue.text);
-  }
-  return active.join('\n');
-}
-
-/**
- * VTT → ტრანსკრიპტის სტრიქონები (ვიდეოს რედაქტორი: „VTT-დან იმპორტი“). თავისუფალი რეჟიმი:
- * თავსართის გარეშე ფაილიც იკითხება; `<v სპიკერი>` speaker-ად იქცევა; ერთი cue = ერთი სტრიქონი,
- * `kind: 'speech'`.
- * @param {string} text
- * @returns {import('./model.js').TranscriptLine[]}
- */
-export function parseVtt(text) {
-  const lines = splitLines(String(text ?? ''));
-  /** @type {import('./model.js').TranscriptLine[]} */
-  const out = [];
-  for (let i = 0; i < lines.length; i += 1) {
-    const match = /^\s*([\d:.]+)\s+-->\s+([\d:.]+)/.exec(lines[i]);
-    if (!match) continue;
-    const start = parseTimestamp(match[1]);
-    const body = [];
-    for (i += 1; i < lines.length && lines[i].trim() !== ''; i += 1) body.push(lines[i]);
-    const raw = body.join(' ');
-    const voice = /<v(?:\.[^\s>]+)?\s+([^>]+)>/.exec(raw);
-    const clean = raw
-      .replace(/<[^>]+>/g, '')
-      .replace(/\s+/g, ' ')
-      .trim();
-    if (!clean || Number.isNaN(start)) continue;
-    out.push({
-      start: Math.round(start * 10) / 10,
-      kind: 'speech',
-      text: clean,
-      ...(voice && { speaker: voice[1].trim() }),
-    });
-  }
-  return out;
 }

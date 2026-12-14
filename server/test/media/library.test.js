@@ -242,7 +242,10 @@ describe('წაშლა', () => {
       ...structuredClone(data.videos[0]),
       slug: 'vtt-gamoqeneba',
       featured: false,
-      captions: [{ ...data.videos[0].captions[0], src: track.src }],
+      // ძველი მასალის ველი (სუბტიტრების ფუნქცია ამოღებულია) — გამოყენება მაინც ითვლება
+      captions: [
+        { kind: 'captions', srclang: 'ka', label: 'ქართული', src: track.src, default: true },
+      ],
     });
     const usage = JSON.parse((await admin.get(`${ADMIN}/media/${track.id}/usage`)).body);
     expect(usage).toEqual([expect.objectContaining({ type: 'videos', field: 'captions[0]' })]);

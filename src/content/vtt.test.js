@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { cueAt, parseCaptions, parseCueTime, parseVtt, summarizeCues } from './vtt.js';
+import { parseCaptions, parseCueTime, summarizeCues } from './vtt.js';
 
 const VALID = `WEBVTT - ქართული
 
@@ -54,32 +54,5 @@ describe('F10: parseCaptions — მკაცრი WebVTT', () => {
     expect(parseCueTime('00:01.000')).toBe(1);
     expect(parseCueTime('1:00.000')).toBeNaN();
     expect(parseCueTime('00:00:01')).toBeNaN();
-  });
-});
-
-describe('F10: cueAt — მიმდინარე სუბტიტრი', () => {
-  const result = parseCaptions(VALID);
-  const cues = result.ok ? result.cues : [];
-  it.each([
-    [0.5, ''],
-    [1, '[პირველი ფრაზა]'],
-    [3.75, '[პირველი ფრაზა]\n[მეორე, გადაფარული]\n[მეორე სტრიქონი]'],
-    [4, '[მეორე, გადაფარული]\n[მეორე სტრიქონი]'],
-    [30, ''],
-    [65.2, '[მესამე] & [ბოლო]'],
-    [65.25, ''],
-    [Number.NaN, ''],
-  ])('%s წმ → %j', (time, text) => {
-    expect(cueAt(cues, time)).toBe(text);
-  });
-});
-
-describe('ტრანსკრიპტის იმპორტი (თავისუფალი რეჟიმი)', () => {
-  it('cue → სტრიქონი, სპიკერი <v>-დან', () => {
-    expect(parseVtt(VALID)).toEqual([
-      { start: 1, kind: 'speech', text: '[პირველი ფრაზა]', speaker: '[სახელი]' },
-      { start: 3.5, kind: 'speech', text: '[მეორე, გადაფარული] [მეორე სტრიქონი]' },
-      { start: 62, kind: 'speech', text: '[მესამე] &amp; [ბოლო]' },
-    ]);
   });
 });

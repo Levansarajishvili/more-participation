@@ -25,11 +25,13 @@ import { isPlaceholder, isYouTubeId } from './youtube.js';
  *
  * severity:
  * - `error` — გამოქვეყნების ბლოკერი (§10): alt, სათაურების იერარქია, ბმულის ტექსტი,
- *   ვიდეოს წყარო (YouTube-ის id), ქართული სუბტიტრი (ნაგულისხმევი, ხანგრძლივობაში ეტევა),
- *   ტრანსკრიპტი, აუდიოაღწერა (ვერსია ან `visualInAudio`), ასევე ფორმატის შეცდომები (slug, თარიღი, ტიპი);
+ *   ვიდეოს წყარო (YouTube-ის id), აუდიოაღწერა (ვერსია ან `visualInAudio`), ასევე
+ *   ფორმატის შეცდომები (slug, თარიღი, ტიპი);
  * - `warning` — გამოქვეყნება გადის: PDF/UA, ერთი YouTube-ის id ორ ვიდეოში.
  *
  * F10: ჟესტური ენის ვერსია B0-დან არ კეთდება — მისი გაფრთხილება ამოღებულია.
+ * 2026-12-14: ვიდეოს სუბტიტრებისა და ტრანსკრიპტის ფუნქცია ამოღებულია — `captions*` და
+ * `transcript*` წესები აღარ არსებობს; ძველ მასალაში დარჩენილი `captions` / `transcript` არ მოწმდება.
  */
 
 /** @typedef {import('./model.js').ContentSnapshot} ContentSnapshot */
@@ -344,38 +346,6 @@ export function validateVideo(video, sink = []) {
   // F10: წყარო — YouTube-ის id (ბმულიდან ამოღებული; ფაილი საიტზე არ იტვირთება)
   const id = video.youtube?.id;
   if (!youtubeId(c, 'youtube.id', id)) c.add('error', 'youtube.id', 'youtubeMissing');
-
-  // სუბტიტრი — ჩვენი VTT: ქართული სავალდებულოა და ნაგულისხმევია; ფაილი ხანგრძლივობაში ეტევა
-  const tracks = Array.isArray(video.captions) ? video.captions : [];
-  const ka = tracks.find((track) => track.srclang === 'ka');
-  if (!ka) c.add('error', 'captions', 'captionsMissing');
-  else {
-    if (!ka.default) c.add('error', 'captions', 'captionsDefault');
-    if (ka.cues === 0) c.add('error', 'captions', 'captionsEmpty');
-  }
-  const limit = Number.isFinite(video.duration) && video.duration > 0 ? video.duration + 1 : null;
-  for (const track of tracks) {
-    if (limit !== null && typeof track.end === 'number' && track.end > limit) {
-      c.add('error', 'captions', 'captionsLength', {
-        lang: track.srclang,
-        end: Math.round(track.end),
-        duration: Math.round(video.duration),
-      });
-    }
-  }
-
-  if (!video.transcript?.length) c.add('error', 'transcript', 'transcriptMissing');
-  else {
-    const ordered = video.transcript.every(
-      (line, i, all) =>
-        Number.isFinite(line.start) &&
-        line.start >= 0 &&
-        line.start <= video.duration &&
-        (i === 0 || line.start >= all[i - 1].start) &&
-        filled(line.text),
-    );
-    if (!ordered) c.add('error', 'transcript', 'transcriptOrder');
-  }
 
   // აუდიოაღწერა — ცალკე YouTube-ვერსია ან „ვიზუალური ინფორმაცია აუდიოშიცაა“
   const adId = video.youtube?.adId;

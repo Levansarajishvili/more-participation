@@ -26,7 +26,7 @@
 /**
  * F9 — ენის ვერსიები: ყოველ კონტენტის ერთეულს (Article, Series, Video, NewsItem, Event, TeamMember,
  * Partner, SiteSettings) აქვს არასავალდებულო `translations?: Translations` — ნაწილობრივი ასლი
- * იმავე ფორმით (მხოლოდ ტექსტი: სათაური, აღწერა, alt, ტექსტის ბლოკები, სლაიდის / ტრანსკრიპტის
+ * იმავე ფორმით (მხოლოდ ტექსტი: სათაური, აღწერა, alt, ტექსტის ბლოკები, სლაიდის
  * ტექსტი…). საჯარო პასუხში თარგმანი ზემოდან ედება და ემატება გამოთვლილი `lang: 'ka' | 'en'`
  * (`localize.js`); `translations` პასუხში არ ხვდება.
  * @typedef {{ en?: Record<string, unknown> }} Translations
@@ -229,7 +229,7 @@ export const MEDIA_RATIO = Object.freeze({
 /**
  * F10: ვიდეოს წყარო მხოლოდ YouTube-ია (B0) — ინახება id, არა URL (`youtube.js`-ის `parseYouTube`).
  * `adId` — აუდიოაღწერის ვერსია: ცალკე YouTube-ვიდეო, სრული მიქსი (ორიგინალის ხმა + აღწერა),
- * მთავარის სიგრძის (± 1 წმ), რომ ერთი VTT და ერთი ტრანსკრიპტი ორივეს მოერგოს. სათაური და აღწერა
+ * მთავარის სიგრძის (± 1 წმ), რომ გადართვა იმავე წამზე მოხდეს. სათაური და აღწერა
  * YouTube-იდან არ მოდის — რედაქტორი წერს (`title`, `excerpt`). კადრი id-იდან ითვლება
  * (`youtubePoster(id)`), ამიტომ `poster` მოდელში აღარ არის.
  * @typedef {object} VideoYouTube
@@ -238,22 +238,22 @@ export const MEDIA_RATIO = Object.freeze({
  */
 
 /**
- * ჩვენი WebVTT ბილიკი (B0.1): ფლეიერი ფაილს თავად კითხულობს და ტექსტს ზოლში აჩვენებს — YouTube-ის
- * საკუთარი სუბტიტრი არ ირთვება. ქართული (`ka`, `default: true`) სავალდებულოა, ინგლისური —
- * არასავალდებულო (`/en`-ზე; თუ არ არის — ქართული `lang="ka"`-ით).
- * `cues` და `end` ატვირთვისას ითვლება (`vtt.js`-ის `summarizeCues`) — ჩეკლისტი ფაილს თავიდან არ
- * კითხულობს; ფაილი, რომელიც პარსერს ვერ გაივლის, საერთოდ არ ინახება.
+ * მოძველებული (2026-12-14): ვიდეოს სუბტიტრების ფუნქცია ამოღებულია — ფლეიერი ბილიკს არ კითხულობს,
+ * რედაქტორში ველი არ არის, ჩეკლისტი არ ამოწმებს. ტიპი რჩება მხოლოდ იმიტომ, რომ ადრე შენახულ
+ * მასალაში `captions` შეიძლება იდოს (ბაზა მას უცვლელად ინახავს).
  * @typedef {object} CaptionTrack
  * @property {'captions' | 'subtitles'} kind
  * @property {Lang} srclang
  * @property {string} label
  * @property {string | null} src       null — ფაილი ატვირთვის მოლოდინშია (mock)
- * @property {boolean} default         ქართული სუბტიტრი ნაგულისხმევად ჩართულია
+ * @property {boolean} default
  * @property {number} [cues]           cue-ების რაოდენობა
  * @property {number} [end]            ბოლო cue-ს დასრულება, წამი
  */
 
 /**
+ * მოძველებული (2026-12-14): ტრანსკრიპტის ფუნქცია ამოღებულია — ფლეიერი არ აჩვენებს, რედაქტორში
+ * ველი არ არის, ჩეკლისტი არ ამოწმებს. ტიპი რჩება მხოლოდ ადრე შენახული მასალისთვის.
  * @typedef {object} TranscriptLine
  * @property {number} start            წამებში
  * @property {'speech' | 'description'} kind  description — ვიზუალური ინფორმაციის სტრიქონი
@@ -283,14 +283,14 @@ export const MEDIA_RATIO = Object.freeze({
  * @property {string} publishedAt
  * @property {boolean} featured        „კვირის ვიდეო“
  * @property {VideoYouTube} youtube
- * @property {CaptionTrack[]} captions
- * @property {TranscriptLine[]} transcript
+ * @property {CaptionTrack[]} [captions]  მოძველებული — მხოლოდ ძველ მასალაში; ახალი არ იწერება
+ * @property {TranscriptLine[]} [transcript]  მოძველებული — მხოლოდ ძველ მასალაში; ახალი არ იწერება
  * @property {boolean} [visualInAudio]  „ვიზუალური ინფორმაცია აუდიოშიცაა“ — აუდიოაღწერის ვერსია არ სჭირდება
  */
 
 /**
  * @typedef {Omit<Video, 'youtube' | 'captions' | 'transcript'> & {
- *   youtubeId: string | null, hasCaptions: boolean, hasAudioDescription: boolean
+ *   youtubeId: string | null, hasAudioDescription: boolean
  * }} VideoSummary
  */
 

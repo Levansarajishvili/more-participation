@@ -81,12 +81,8 @@ describe('გამოქვეყნება ატვირთული ფ�
     expect(res.body.fields.cover.message).toBe('ფაილი საცავში ვერ მოიძებნა — ატვირთე თავიდან.');
   });
 
-  it('ვიდეო: ქართული VTT-ის გარეშე → 422 `captions`; VTT-ით — cues / end სერვერისაა', async () => {
+  it('ვიდეო, ძველი მასალის `captions` (ფუნქცია ამოღებულია, ველი ინახება): cues / end სერვერისაა', async () => {
     const youtube = { id: 'dQw4w9WgXcQ', adId: 'M7lc1UVf-VE' };
-    const none = await publish('v-001', { youtube, captions: [] });
-    expect(none.status).toBe(422);
-    expect(none.body.fields.captions.code).toBe('captionsMissing');
-
     const track = await upload({ name: 'ka.vtt', type: 'text/vtt', data: VTT });
     const ok = await publish('v-001', {
       youtube,

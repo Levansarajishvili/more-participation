@@ -535,13 +535,13 @@ export const SCENARIOS = [
           'altMissing',
           'headingOrder',
           'linkText',
-          'captionsMissing',
           'audioDescriptionMissing',
           'youtubeMissing',
         ]),
       );
       expect(report.groups.find((g) => g.code === 'youtubeMissing')?.severity).toBe('error');
       expect(codes).not.toContain('signLanguageMissing');
+      expect(codes).not.toContain('captionsMissing');
       env.note(stats, report);
     },
   },
@@ -950,7 +950,7 @@ export const SCENARIOS = [
   },
 
   {
-    name: 'ვიდეო სუბტიტრის და წყაროს გარეშე არ ქვეყნდება → validation (`youtube.id`, `captions`)',
+    name: 'ვიდეო წყაროს გარეშე არ ქვეყნდება → validation (`youtube.id`); სუბტიტრი აღარ მოითხოვება',
     step: 'B4b',
     async run(env) {
       const { admin } = env;
@@ -961,9 +961,10 @@ export const SCENARIOS = [
       const error = await failure(admin.content.publish(draft.id, { version: 1 }));
       expect(error.code).toBe('validation');
       expect(Object.keys(error.fields ?? {})).toEqual(
-        expect.arrayContaining(['youtube.id', 'captions']),
+        expect.arrayContaining(['youtube.id', 'youtube.adId']),
       );
-      expect(error.fields?.captions.code).toBe('captionsMissing');
+      expect(error.fields?.['youtube.id'].code).toBe('youtubeMissing');
+      expect(error.fields).not.toHaveProperty('captions');
       expect(await env.item(draft.id)).toMatchObject({ status: 'draft' });
       env.note(error.fields);
     },

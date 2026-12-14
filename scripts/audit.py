@@ -11,7 +11,7 @@ meta, CSP) + MongoDB (memory) seed-ით + ყალბი S3; ადმინ�
 პაროლი კოდში არ არის. სერვერი `NODE_ENV=development`-ითაა მხოლოდ იმიტომ, რომ წერილი ფაილად ჩაიწეროს
 (`forms`); bundle — წარმოების `dist/` (mock-ის გარეშე, check-dist).
 
-mock-ის ორი დემო-მონახაზი (სტატია ხარვეზებით, ვიდეო id-ისა და სუბტიტრის გარეშე) seed-ში არ არის —
+mock-ის ორი დემო-მონახაზი (სტატია ხარვეზებით, ვიდეო id-ის გარეშე) seed-ში არ არის —
 აუდიტი მათ ადმინის API-ით ქმნის (`prepare_admin_fixtures`). dev-only ნაწილები — `/__kit` და native
 ფლეიერი ფაილით (`media`) — `vite`-ზე (5173, mock): წარმოების bundle-ში ისინი განზრახ არ არის.
 ყოველ გვერდზე `securitypolicyviolation` ითვლება (`csp` — CSP-ის დარღვევა; B7).
@@ -25,15 +25,15 @@ node_modules-შია (vitest-axe-ის დამოკიდებულე�
             სლაიდერის და ფლეიერის სცენარები;
 - motion  — prefers-reduced-motion: reduce → ხანგრძლივობა 0; no-preference → §7-ის მნიშვნელობები;
 - reflow  — 320px (100%), 720px (1440 × 200% zoom), data-size 200 (1440 და 390);
-- media   — ფლეიერი რეალური ფაილით (ffmpeg-ის WebM + VTT, `--fixtures`): დაკვრა, PiP-ის სინქრონი,
-            სუბტიტრი overlay-ში, აუდიოაღწერა, მალსახმობები, ტრანსკრიპტი, axe;
+- media   — ფლეიერი რეალური ფაილით (ffmpeg-ის WebM, `--fixtures`): დაკვრა, PiP-ის სინქრონი,
+            აუდიოაღწერა, მალსახმობები, axe; სუბტიტრისა და ტრანსკრიპტის UI არ არის (ფუნქცია ამოღებულია);
 - bundle  — dist/assets-ის gzip ზომები;
 - en      — F9: ინგლისური ვერსია — საჯარო როუტები `/en`-ით + ადმინი `/en/admin` (შესვლა, დაფა, სია,
             რედაქტორი English ჩანართით, პარამეტრები) × light / dark / contrast × 1440 / 390: axe,
             ჰორიზ. სქროლი, `<html lang="en">` (EN_THEMES / EN_WIDTHS — ნაწილ-ნაწილ);
-- youtube — F10: `/videos`, `/en/videos` (mock) და ვიდეოს რედაქტორი (ცარიელი / ბმულით + VTT) × 3 თემა ×
+- youtube — F10: `/videos`, `/en/videos` (mock) და ვიდეოს რედაქტორი (ცარიელი / ბმულით) × 3 თემა ×
             1440 / 390; შემდეგ გამოქვეყნება → facade (iframe და API-ის სკრიპტი არ არის) → Enter → ყალბი
-            IFrame API (page.route) → სუბტიტრის ზოლი, ფოკუსი, K / C; axe `iframes: false` (შიგთავსი გარეა);
+            IFrame API (page.route) → ფოკუსი, K; სუბტიტრის ზოლი არ არის; axe `iframes: false` (შიგთავსი გარეა);
 - forms   — B6: კონტაქტის ფორმა მხოლოდ კლავიატურით (Tab / Space / Enter → დადასტურება, CAPTCHA არ არის),
             გამოწერა → „შეამოწმე ელფოსტა“ → წერილის ბმული (`MC_MAIL_DIR`-ის ფაილი) →
             დადასტურება → გაუქმება, გამოყენებული ბმული → alert; ყოველ მდგომარეობაზე axe × 3 თემა × 1440 / 390;
@@ -54,6 +54,7 @@ import json
 import mimetypes
 import os
 import pathlib
+import re
 import socket
 import subprocess
 import tempfile
@@ -539,7 +540,7 @@ DEMO_VIDEOS = 1 + len(THEMES) * len(WIDTHS)
 
 def prepare_admin_fixtures(browser):
     """seed-ში არ არსებული დემო-მონახაზები ადმინის API-ით (`POST /api/admin/content/{type}`):
-    სტატია ხარვეზებით და ვიდეოები id-ისა და სუბტიტრის გარეშე (პირველი ვიდეოს ასლი — mock-ის იგივე
+    სტატია ხარვეზებით და ვიდეოები id-ის გარეშე (პირველი ვიდეოს ასლი — mock-ის იგივე
     წესი); YouTube-ის ნაწილისთვის თითო თემასა და სიგანეზე ცალკე ვიდეო (გამოქვეყნება მდგომარეობას ცვლის)."""
     context, page = new_page(browser)
     admin_login(page)
@@ -559,7 +560,7 @@ def prepare_admin_fixtures(browser):
     for n in range(DEMO_VIDEOS):
         slug = 'akhali-video-monakhazi' if n == 0 else f'akhali-video-monakhazi-{n}'
         item = {**first, 'slug': slug, 'title': '[ვიდეოს სათაური — მონახაზი]', 'status': 'draft',
-                'featured': False, 'youtube': {'id': ''}, 'captions': []}
+                'featured': False, 'youtube': {'id': ''}}
         videos.append({'id': create('videos', item), 'slug': slug})
     DEMO['video'] = videos[0]['id']
     DEMO['videos'] = videos
@@ -818,7 +819,6 @@ INJECT = """async () => {
   const files = ({ youtube, ...v }) => ({ ...v,
     poster: { src: null, alt: '', ratio: '16:9' },
     sources: [{ src: '/__fixtures/video.webm', type: 'video/webm' }],
-    captions: v.captions.map((c) => ({ ...c, src: '/__fixtures/captions.vtt' })),
     audioDescription: { ...v.audioDescription, src: '/__fixtures/ad.webm' },
     signLanguage: { ...v.signLanguage, src: '/__fixtures/sign.webm' } });
   setContentAdapter({ ...base, getVideo: async (slug) => files(await base.getVideo(slug)) });
@@ -832,7 +832,7 @@ def media_page(browser, fixtures, width=1440, theme='light', reduce=False):
         # Range-ის მხარდაჭერა: მის გარეშე Chromium-ის მედია seek-ს ვერ აკეთებს (0-ზე ბრუნდება)
         name = route.request.url.split('/__fixtures/')[1].split('?')[0]
         body = (fixtures / name).read_bytes()
-        mime = 'text/vtt' if name.endswith('.vtt') else (mimetypes.guess_type(name)[0] or 'video/webm')
+        mime = mimetypes.guess_type(name)[0] or 'video/webm'
         headers = {'Content-Type': mime, 'Accept-Ranges': 'bytes'}
         wanted = route.request.headers.get('range')
         if wanted and wanted.startswith('bytes='):
@@ -862,32 +862,33 @@ def audit_media(browser, fixtures, report):
                                   f"const a = document.querySelector('.mc-player audio'); return {js}; }}")
     region = page.get_by_role('region', name='ვიდეოფლეიერი: [სპორტი, რომელმაც ცხოვრება შეცვალა]')
     out['autoplay'] = v('v.paused')
-    out['captionsTrackMode'] = v("[...v.textTracks].map((t) => t.mode)")
+    # სუბტიტრების ფუნქცია ამოღებულია: არც <track>, არც overlay / ზოლი, არც CC ღილაკი
+    out['captionUi'] = {
+        'tracks': v('v.textTracks.length'),
+        'overlay': page.locator('.mc-player__caption, .mc-player__captions, .mc-player__band').count(),
+        'button': page.get_by_role('button', name=re.compile('სუბტიტრ|CC')).count(),
+    }
     region.focus()
     page.keyboard.press('k')
     page.wait_for_timeout(1500)
     out['afterK'] = v('{ paused: v.paused, t: +v.currentTime.toFixed(2), signPaused: s.paused, '
                       'drift: +Math.abs(s.currentTime - v.currentTime).toFixed(2) }')
-    out['captionOverlay'] = page.locator('.mc-player__caption').all_inner_texts()
     page.keyboard.press('ArrowRight')
     page.wait_for_timeout(300)
     out['afterArrowRight'] = v('+v.currentTime.toFixed(1)')
     page.keyboard.press('m')
     out['afterM'] = v('v.muted')
     page.keyboard.press('m')
-    page.keyboard.press('c')
-    page.wait_for_timeout(200)
-    out['afterC'] = page.locator('.mc-player__caption').count()
-    page.keyboard.press('c')
     page.get_by_role('button', name='აუდიოაღწერა').click()
     page.wait_for_timeout(800)
     out['audioDescription'] = v('{ videoMuted: v.muted, adPaused: a.paused, '
                                 'drift: +Math.abs(a.currentTime - v.currentTime).toFixed(2) }')
     page.get_by_role('button', name='აუდიოაღწერა').click()
-    page.get_by_role('button', name='ტრანსკრიპტი').click()
-    page.get_by_role('button', name='გადასვლა: 00:04').click()
-    page.wait_for_timeout(400)
-    out['transcriptSeek'] = v('+v.currentTime.toFixed(1)')
+    # ტრანსკრიპტის ფუნქცია ამოღებულია (2026-12-14): ღილაკი და პანელი არ უნდა იყოს
+    out['transcriptUi'] = {
+        'button': page.get_by_role('button', name='ტრანსკრიპტი').count(),
+        'panel': page.locator('.mc-transcript').count(),
+    }
     slider = page.get_by_role('slider', name='პროგრესი')
     out['valuetext'] = slider.get_attribute('aria-valuetext')
     slider.focus()
@@ -911,8 +912,6 @@ def audit_media(browser, fixtures, report):
             page.keyboard.press('k')
             if width == 390:
                 page.get_by_role('button', name='მეტი').click()
-            else:
-                page.get_by_role('button', name='ტრანსკრიპტი').click()
             out['axe'].append({'theme': theme, 'width': width, 'layout': page.evaluate(
                 "() => document.querySelector('.mc-player').dataset.layout"), **run_axe(page),
                 'scroll': page.evaluate(OVERFLOW)['scroll']})
@@ -967,7 +966,7 @@ def audit_placeholders(browser, report):
     for path in PAGES + ['/ar-arsebuli']:
         context, page = new_page(browser, 1440, 'light')
         goto(page, path)
-        # დამალული ბლოკებიც (ტექსტური ვერსია, ტრანსკრიპტი) DOM-შია ან იხსნება
+        # დამალული ბლოკიც (ტექსტური ვერსია) DOM-შია ან იხსნება
         for name in ('ტექსტური ვერსია',):
             if page.get_by_role('button', name=name).count():
                 page.get_by_role('button', name=name).first.click()
@@ -1007,10 +1006,6 @@ def make_fixtures(target):
     run('-f', 'lavfi', '-i', 'smptebars=size=240x180:rate=24:duration=20', '-c:v', 'libvpx-vp9',
         '-b:v', '80k', '-an', str(target / 'sign.webm'))
     run('-f', 'lavfi', '-i', 'sine=frequency=660:duration=20', '-c:a', 'libopus', str(target / 'ad.webm'))
-    (target / 'captions.vtt').write_text(
-        'WEBVTT\n\n00:00.000 --> 00:03.000\n<v [სახელი]>[პირველი ფრაზა — სუბტიტრი]\n\n'
-        '00:03.000 --> 00:08.000\n[მეორე ფრაზა: გუნდმა მაშინვე მიმიღო]\n[მეორე ხაზი]\n\n'
-        '00:08.000 --> 00:20.000\n[მესამე ფრაზა]\n', encoding='utf-8')
 
 
 # ───────────────────────────────────────────────────────────────── youtube (F10)
@@ -1048,7 +1043,6 @@ YT_FAKE_THUMB = ('<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="7
                  '<rect width="1280" height="720" fill="#0A1D38"/></svg>')
 YT_TEST_ID = 'TestVideo01'
 YT_TEST_AD = 'TestVidAD00'
-YT_VTT = 'WEBVTT\n\n00:00:00.500 --> 00:00:06.000\n[სუბტიტრი: პირველი ფრაზა]\n\n00:00:06.000 --> 00:00:12.000\n[სუბტიტრი: მეორე ფრაზა]\n'
 
 
 def youtube_routes(context, log):
@@ -1092,9 +1086,6 @@ def fill_youtube(page, n=0):
     # B7: რეალურ API-ზე ვიდეოები ერთ ბაზაშია — id თითოეულზე სხვაა (გამოყენებული id-ის გაფრთხილების გარეშე)
     page.fill('#f-youtube-id', f'https://youtu.be/{YT_TEST_ID[:-2]}{n:02d}?t=4')
     page.fill('#f-youtube-adId', f'https://www.youtube.com/watch?v={YT_TEST_AD[:-2]}{n:02d}')
-    page.set_input_files('#f-captions input[type=file]',
-                         files=[{'name': 'ka.vtt', 'mimeType': 'text/vtt', 'buffer': YT_VTT.encode('utf-8')}])
-    page.wait_for_selector('text=ფაილი ატვირთულია')
     page.wait_for_timeout(300)
 
 
@@ -1112,7 +1103,7 @@ def audit_youtube(browser, report):
                 rows.append({'path': path, 'state': 'seed', 'theme': theme, 'width': width, **run_axe(page),
                              'scroll': page.evaluate(OVERFLOW)['scroll'], 'youtubeRequests': len(log)})
                 context.close()
-    # 2. ვიდეოს რედაქტორი — ბმული ჩასმული (id + კადრი), VTT ატვირთული; 3. გამოქვეყნება → facade → ჩართვა
+    # 2. ვიდეოს რედაქტორი — ბმული ჩასმული (id + კადრი; სუბტიტრის ველი არ არის); 3. გამოქვეყნება → facade → ჩართვა
     n = 0
     for theme in THEMES:
         for width in WIDTHS:
@@ -1154,27 +1145,22 @@ def audit_youtube(browser, report):
             page.focus('.mc-player__facade')
             page.keyboard.press('Enter')
             page.wait_for_selector('iframe.mc-player__iframe')
-            page.wait_for_selector('.mc-player__band-text:has-text("[სუბტიტრი: პირველი ფრაზა]")', timeout=8000)
+            page.wait_for_selector('.mc-player__play[aria-label="პაუზა"]', timeout=8000)
             live = page.evaluate("""() => {
               const f = document.querySelector('iframe.mc-player__iframe');
-              const band = document.querySelector('.mc-player__band');
               const a = document.activeElement;
               return { title: f.title, tabindex: f.getAttribute('tabindex'), src: f.src,
                        referrer: f.getAttribute('referrerpolicy'),
-                       bandOutsideStage: !band.closest('.mc-player__stage'),
+                       captionBand: document.querySelectorAll('.mc-player__band, .mc-player__captions').length,
                        focus: a && (a.getAttribute('aria-label') || a.textContent),
                        stage: (() => { const r = document.querySelector('.mc-player__stage').getBoundingClientRect();
                                        return [Math.round(r.width), Math.round(r.height)]; })() };
             }""")
-            # კლავიატურა: K — პაუზა, C — სუბტიტრი გამორთვა / ჩართვა
+            # კლავიატურა: K — პაუზა (C — სუბტიტრის მალსახმობი ამოღებულია)
             page.focus('.mc-player')
             page.keyboard.press('k')
             page.wait_for_timeout(200)
             live['pausedByK'] = page.evaluate("() => !!document.querySelector('.mc-player__play[aria-label=\"ჩართვა\"]')")
-            page.keyboard.press('c')
-            page.wait_for_timeout(200)
-            live['bandHiddenByC'] = page.evaluate("() => !document.querySelector('.mc-player__band')")
-            page.keyboard.press('c')
             rows.append({'path': '/videos?video=…', 'state': 'live', 'theme': theme, 'width': width,
                          **run_axe_no_frames(page), 'scroll': page.evaluate(OVERFLOW)['scroll'], **live})
             context.close()

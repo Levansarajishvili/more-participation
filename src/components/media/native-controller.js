@@ -8,18 +8,13 @@
  * - ჟესტური ენა — მეორე `<video>` (ხმის გარეშე), რომელიც მთავარს მიჰყვება: play / pause / waiting,
  *   seek, სიჩქარე; `timeupdate`-ზე დრიფტი > 0.3 წმ → გასწორება;
  * - აუდიოაღწერა — ცალკე `<audio>` (სრული მიქსი: ორიგინალის ხმა + აღწერა): ჩართვისას მთავარი
- *   ვიდეო ჩუმდება, ხმა და „ხმის გათიშვა“ აუდიოს ეხება; სინქრონი — როგორც ჟესტურ ენაზე;
- * - სუბტიტრები — `<track>` `mode = "hidden"` + `cuechange`: ბრაუზერი თავად არ ხატავს, ტექსტი
- *   `onCaption`-ით UI-ს overlay-ში მიდის (თავსებადობის მენიუს შრიფტსა და კონტრასტს მიჰყვება).
+ *   ვიდეო ჩუმდება, ხმა და „ხმის გათიშვა“ აუდიოს ეხება; სინქრონი — როგორც ჟესტურ ენაზე.
  *
+ * სუბტიტრების ფუნქცია ამოღებულია (2026-12-14): `setCaptions` / `onCaption` კონტრაქტში აღარ არის.
  * ავტოდაკვრა არ არსებობს: `play()` მხოლოდ მომხმარებლის ქმედებით იძახება.
  */
 
-import { stripCueTags } from '@/content/vtt.js';
-
-export { stripCueTags };
-
-/** ← → და ტრანსკრიპტის ბიჯი (წამი). */
+/** ← → ბიჯი (წამი). */
 export const SEEK_STEP = 5;
 /** PageUp / PageDown პროგრესზე (წამი). */
 export const PAGE_STEP = 30;
@@ -44,21 +39,18 @@ export const RATES = Object.freeze([0.5, 0.75, 1, 1.25, 1.5, 2]);
  * @property {boolean} [loading]      F10 (YouTube): API / iframe იტვირთება
  * @property {boolean} [unavailable]  F10: ვიდეო მიუწვდომელია (YouTube-ის შეცდომა 2 / 5 / 100 / 101 / 150, API)
  * @property {boolean} [blocked]      F10: ბრაუზერმა `playVideo()` არ დაუშვა — საჭიროა „ჩართვა“
- * @property {boolean} [captionsFailed]  F10: ჩვენი VTT ვერ ჩაიტვირთა / ვერ გაიარა პარსერი
  */
 
 /**
  * @typedef {object} PlaybackController
  * @property {() => PlaybackState} getState
  * @property {(listener: () => void) => () => void} subscribe
- * @property {(listener: (text: string) => void) => () => void} onCaption  მიმდინარე სუბტიტრი ('' — არაფერი)
  * @property {() => Promise<void>} play
  * @property {() => void} pause
  * @property {(seconds: number) => void} seek
  * @property {(volume: number) => void} setVolume
  * @property {(muted: boolean) => void} setMuted
  * @property {(rate: number) => void} setRate
- * @property {(on: boolean) => void} setCaptions
  * @property {(on: boolean) => void} setSignLanguage
  * @property {(on: boolean) => void} setAudioDescription
  * @property {() => void} destroy
@@ -78,20 +70,6 @@ export const IDLE_STATE = Object.freeze({
   rate: 1,
   error: false,
 });
-
-/**
- * ბილიკის აქტიური cue-ების ტექსტი (რამდენიმე — ახალ ხაზზე).
- * @param {{ activeCues?: ArrayLike<{ text?: string }> | null } | null} track
- * @returns {string}
- */
-export function cueText(track) {
-  const cues = track?.activeCues;
-  if (!cues) return '';
-  return Array.from(cues)
-    .map((cue) => stripCueTags(cue.text ?? ''))
-    .filter(Boolean)
-    .join('\n');
-}
 
 /**
  * @param {number} value
@@ -130,19 +108,13 @@ function quiet(promise) {
 export function createNativeController({ video, sign = null, audio = null, fallbackDuration = 0 }) {
   let signOn = false;
   let adOn = false;
-  let captionsOn = false;
   let userMuted = video.muted;
   let volume = Number.isFinite(video.volume) ? video.volume : 1;
   let waiting = false;
   let error = false;
   let started = false;
-  let captionText = '';
-  /** @type {TextTrack | null} */
-  let captionTrack = null;
   /** @type {Set<() => void>} */
   const listeners = new Set();
-  /** @type {Set<(text: string) => void>} */
-  const captionListeners = new Set();
 
   /** @returns {PlaybackState} */
   const read = () => ({
@@ -183,35 +155,6 @@ export function createNativeController({ video, sign = null, audio = null, fallb
   const follow = (el) => {
     align(el, 0.05);
     quiet(el.play?.());
-  };
-
-  /* ─── სუბტიტრები ─── */
-  /** @param {string} text */
-  const setCaption = (text) => {
-    if (text === captionText) return;
-    captionText = text;
-    captionListeners.forEach((listener) => listener(text));
-  };
-  const onCueChange = () => setCaption(captionsOn ? cueText(captionTrack) : '');
-  const findTrack = () => {
-    const list = Array.from(video.textTracks ?? []).filter(
-      (track) => track.kind === 'captions' || track.kind === 'subtitles',
-    );
-    return list.find((track) => track.language === 'ka') ?? list[0] ?? null;
-  };
-  const attachCaptions = () => {
-    const next = findTrack();
-    if (next !== captionTrack) {
-      captionTrack?.removeEventListener('cuechange', onCueChange);
-      captionTrack = next;
-      captionTrack?.addEventListener('cuechange', onCueChange);
-    }
-    // ბრაუზერის საკუთარი რენდერი არასოდეს: `showing` → `hidden` / `disabled`
-    for (const track of Array.from(video.textTracks ?? [])) {
-      if (track === captionTrack) track.mode = captionsOn ? 'hidden' : 'disabled';
-      else if (track.mode === 'showing') track.mode = 'disabled';
-    }
-    onCueChange();
   };
 
   /* ─── ელემენტის მოვლენები ─── */
@@ -259,10 +202,7 @@ export function createNativeController({ video, sign = null, audio = null, fallb
       });
       emit();
     },
-    loadedmetadata: () => {
-      attachCaptions();
-      emit();
-    },
+    loadedmetadata: emit,
     durationchange: emit,
     volumechange: emit,
     error: () => {
@@ -271,9 +211,6 @@ export function createNativeController({ video, sign = null, audio = null, fallb
     },
   };
   for (const [type, handler] of Object.entries(handlers)) video.addEventListener(type, handler);
-  const tracks = video.textTracks;
-  tracks?.addEventListener?.('addtrack', attachCaptions);
-  attachCaptions();
 
   /** @type {PlaybackController} */
   const api = {
@@ -281,11 +218,6 @@ export function createNativeController({ video, sign = null, audio = null, fallb
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
-    },
-    onCaption(listener) {
-      captionListeners.add(listener);
-      listener(captionText);
-      return () => captionListeners.delete(listener);
     },
     async play() {
       try {
@@ -324,10 +256,6 @@ export function createNativeController({ video, sign = null, audio = null, fallb
       video.playbackRate = rate;
       emit();
     },
-    setCaptions(on) {
-      captionsOn = on;
-      attachCaptions();
-    },
     setSignLanguage(on) {
       const next = on && Boolean(sign);
       if (next === signOn) return;
@@ -362,10 +290,7 @@ export function createNativeController({ video, sign = null, audio = null, fallb
       for (const [type, handler] of Object.entries(handlers)) {
         video.removeEventListener(type, handler);
       }
-      tracks?.removeEventListener?.('addtrack', attachCaptions);
-      captionTrack?.removeEventListener('cuechange', onCueChange);
       listeners.clear();
-      captionListeners.clear();
     },
   };
   return api;

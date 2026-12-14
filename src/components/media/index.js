@@ -3,16 +3,9 @@
  */
 export { default as Slider } from './Slider.jsx';
 export { default as VideoPlayer } from './VideoPlayer.jsx';
-export { default as Transcript } from './Transcript.jsx';
-export { currentLineIndex, durationAttribute } from './transcript-utils.js';
+export { durationAttribute } from './duration-utils.js';
 export { default as ProgressSlider } from './ProgressSlider.jsx';
-export {
-  describeSource,
-  nativeSource,
-  pickCaptionTrack,
-  resolveSource,
-  youtubeSource,
-} from './sources.js';
+export { describeSource, nativeSource, resolveSource, youtubeSource } from './sources.js';
 export { YOUTUBE_API_TIMEOUT, loadYouTubeApi, resetYouTubeApi } from './youtube-api.js';
 export {
   AUTOPLAY_GRACE_MS,
@@ -22,8 +15,6 @@ export {
 } from './youtube-controller.js';
 export {
   createNativeController,
-  cueText,
-  stripCueTags,
   IDLE_STATE,
   DRIFT_TOLERANCE,
   PAGE_STEP,

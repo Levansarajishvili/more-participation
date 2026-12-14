@@ -51,7 +51,7 @@ export function fieldId(path) {
 
 /**
  * შემოწმების ველის გზა → ფორმის ელემენტის id: ყველაზე ზუსტი, რომელიც DOM-ში არსებობს
- * (`body[3].image.alt` → `f-body`, `transcript` → `f-transcript`).
+ * (`body[3].image.alt` → `f-body`).
  * @param {string} path
  * @returns {string}
  */

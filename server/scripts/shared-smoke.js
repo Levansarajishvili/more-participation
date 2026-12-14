@@ -59,10 +59,7 @@ const result = {
   search: normalizeSearch('ᲛᲔᲢᲘ ჩართულობა'),
   localized: localize({ title: 'სათაური', translations: { en: { title: 'Title' } } }, 'en'),
   error: new ContentError('validation').toJSON(),
-  videoChecks: validateVideo(
-    /** @type {any} */ ({ slug: 'x', youtube: { id: '' }, captions: [] }),
-    [],
-  )
+  videoChecks: validateVideo(/** @type {any} */ ({ slug: 'x', youtube: { id: '' } }), [])
     .map((issue) => issue.code)
     .sort(),
   captions: parseCaptions('WEBVTT\n\n00:00.000 --> 00:01.500\nგამარჯობა').ok,

@@ -2,7 +2,7 @@
  * მედია (F7): სლაიდერი (SlidesPage დაფა) და ვიდეოფლეიერი (VideosPage დაფა, ContentKit).
  * იტვირთება Slider.jsx / VideoPlayer.jsx-თან ერთად (გვერდის lazy chunk). ფერი — --mc-* ტოკენები;
  * HEX მხოლოდ §2-იდან (ამოწმებს components.test.jsx): სლაიდის ფიქსირებული წყვილები (ყდა თემით არ
- * იცვლება) და კადრზე დადებული ელემენტები (სუბტიტრი, ჟესტური ენის ჩარჩო) — ფოტოსგან დამოუკიდებლად.
+ * იცვლება) და კადრზე დადებული ელემენტები (ჟესტური ენის ჩარჩო) — ფოტოსგან დამოუკიდებლად.
  * ოქროსფერი მხოლოდ დაკვრის ღილაკზეა (დაკვრა = CTA, F3).
  * გადაადგილება (translate, scale) მხოლოდ prefers-reduced-motion: no-preference-ში.
  */
@@ -280,7 +280,7 @@
   /*
    * ჩარჩო და მართვის ზოლი ყოველთვის მუქია: ფონი ძირეული თემის --mc-footer (ღია #0A1D38, მუქი
    * #030B16, კონტრასტი #000000) — wrap-ზე გამოითვლება და მუქ ქვეხეს (`data-theme="dark"`) ფერად
-   * გადაეცემა. ტრანსკრიპტი ძირეულ თემაშია.
+   * გადაეცემა.
    */
   .mc-player-wrap {
     --mc-player-bg: var(--mc-footer);
@@ -376,43 +376,6 @@
     display: none;
   }
 
-  /* სუბტიტრი: საკუთარი overlay, rem — მენიუს შრიფტს მიჰყვება; #0A1D38 / #FFFFFF 16.86:1 */
-  .mc-player__captions {
-    position: absolute;
-    right: 4%;
-    bottom: 5%;
-    left: 4%;
-    display: flex;
-    justify-content: center;
-    pointer-events: none;
-  }
-  .mc-player__captions[data-sign] {
-    right: 31%;
-  }
-  .mc-player__caption {
-    max-width: 36em;
-    margin: 0;
-    padding: 0.375rem 1rem;
-    border-radius: var(--radius-field);
-    background-color: #0a1d38;
-    color: #ffffff;
-    font-size: 1.25rem;
-    line-height: calc(1.4 * var(--mc-leading));
-    font-weight: 600;
-    text-align: center;
-    white-space: pre-line;
-  }
-  @container (max-width: 34rem) {
-    .mc-player__caption {
-      font-size: 1.125rem;
-    }
-  }
-  [data-theme='contrast'] .mc-player__caption {
-    background-color: #000000;
-    color: #ffffff;
-    outline: 2px solid #ffffff;
-  }
-
   /*
    * F10: YouTube. facade — კადრი (`i.ytimg.com`, დეკორატიული) + ღილაკი „ვიდეოს ჩართვა“; iframe
    * მხოლოდ დაჭერის შემდეგ. ფართოზე — ოქროსფერი დაკვრის წრე (დაკვრა = CTA) + წარწერა #FFFFFF /
@@ -487,42 +450,6 @@
     border: 0;
   }
 
-  /*
-   * F10: სუბტიტრის ზოლი კადრის ქვეშ (YouTube RMF — iframe-ზე არაფერი დევს). ორი სტრიქონის სიმაღლე
-   * ყოველთვის დაკავებულია, რომ cue-ების ცვლა მართვას არ აძრავდეს. #FFFFFF / #0A1D38 16.86:1;
-   * კონტრასტში #FFFFFF / #000000 + 2px კონტური.
-   */
-  .mc-player__band {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-height: calc(2 * 1.4 * 1.25rem + 0.75rem);
-    padding: 0.375rem 1rem;
-    background-color: #0a1d38;
-    color: #ffffff;
-  }
-  [data-theme='contrast'] .mc-player__band {
-    background-color: #000000;
-    border-block: 2px solid #ffffff;
-  }
-  .mc-player__band-text {
-    max-width: 36em;
-    margin: 0;
-    font-size: 1.25rem;
-    line-height: calc(1.4 * var(--mc-leading));
-    font-weight: 600;
-    text-align: center;
-    white-space: pre-line;
-  }
-  @container (max-width: 34rem) {
-    .mc-player__band {
-      min-height: calc(2 * 1.4 * 1.125rem + 0.75rem);
-    }
-    .mc-player__band-text {
-      font-size: 1.125rem;
-    }
-  }
-
   /* მართვის ზოლი */
   .mc-player__controls {
     display: flex;
@@ -574,10 +501,6 @@
     padding-inline: 0.875rem;
     font-size: var(--text-small);
   }
-  .mc-player__chevron {
-    transition: rotate var(--mc-dur-base) var(--ease-out);
-  }
-  [aria-expanded='true'] > .mc-player__chevron,
   [aria-expanded='true'] .mc-icon:last-child {
     rotate: 180deg;
   }
@@ -692,95 +615,5 @@
     .mc-progress:not([data-scrubbing]) .mc-progress__thumb {
       transition: inset-inline-start var(--mc-dur-progress) var(--ease-out);
     }
-  }
-
-  /* ================================================================ ტრანსკრიპტი */
-  .mc-transcript {
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
-    padding: 1.5rem;
-    border: 2px solid var(--mc-card-border);
-    border-radius: var(--radius-card);
-    background-color: var(--mc-surface);
-    color: var(--mc-ink);
-    overflow-wrap: anywhere;
-  }
-  .mc-transcript[hidden] {
-    display: none;
-  }
-  .mc-transcript__title {
-    margin: 0;
-    font-size: var(--text-h3);
-    line-height: var(--text-h3--line-height);
-    font-weight: 800;
-  }
-  .mc-transcript__hint {
-    margin: 0;
-    font-size: var(--text-small);
-    line-height: var(--text-small--line-height);
-    color: var(--mc-muted);
-  }
-  .mc-transcript__list {
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  .mc-transcript__line {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: baseline;
-    gap: 0.75rem;
-    padding-inline-start: 0.75rem;
-    border-inline-start: 4px solid transparent;
-  }
-  .mc-transcript__line[aria-current='true'] {
-    border-inline-start-color: var(--mc-ink);
-  }
-  .mc-transcript__line[aria-current='true'] .mc-transcript__text {
-    font-weight: 600;
-  }
-  .mc-transcript__time {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 2.75rem;
-    min-height: 2.75rem;
-    padding: 0 0.625rem;
-    border: 2px solid transparent;
-    border-radius: var(--radius-pill);
-    background: transparent;
-    color: var(--mc-ink);
-    font: inherit;
-    font-size: var(--text-small);
-    font-weight: 800;
-    font-variant-numeric: tabular-nums;
-  }
-  button.mc-transcript__time {
-    border-color: var(--mc-border);
-    color: var(--mc-link);
-    cursor: pointer;
-    transition: background-color var(--mc-dur-base) var(--ease-out);
-  }
-  button.mc-transcript__time:is(:hover, [data-force~='hover']) {
-    background-color: var(--mc-hover);
-    color: var(--mc-ink);
-  }
-  [data-theme='contrast'] button.mc-transcript__time:hover {
-    text-decoration-line: underline;
-  }
-  .mc-transcript__text {
-    margin: 0;
-    font-size: var(--text-body);
-    line-height: var(--text-body--line-height);
-  }
-  .mc-transcript__prefix {
-    font-weight: 800;
-  }
-  .mc-transcript__line--description .mc-transcript__prefix {
-    color: var(--mc-accent-text);
   }
 }

@@ -49,7 +49,7 @@ describe('რედაქტორი: გამოქვეყნება დ�
     expect(store.find('articles', id)?.item).toMatchObject({ status: 'draft' });
   });
 
-  it('ვიდეო სუბტიტრის / აუდიოაღწერის გარეშე არ ქვეყნდება; „ვიზუალური ინფორმაცია აუდიოშიცაა“ AD-ს წესს ასრულებს', async () => {
+  it('ვიდეო წყაროს / აუდიოაღწერის გარეშე არ ქვეყნდება (სუბტიტრი აღარ მოითხოვება); „ვიზუალური ინფორმაცია აუდიოშიცაა“ AD-ს წესს ასრულებს', async () => {
     const { user, store, id } = await openDraft('akhali-video-monakhazi', 'videos');
     const checklist = screen
       .getByRole('heading', { name: 'ხელმისაწვდომობის ჩეკლისტი' })
@@ -60,7 +60,9 @@ describe('რედაქტორი: გამოქვეყნება დ�
     ).toContain('mc-rule--fail');
     await user.click(screen.getByRole('button', { name: 'გამოქვეყნება' }));
     const summary = await screen.findByRole('alert');
-    expect(summary).toHaveTextContent(/სუბტიტრები/);
+    expect(summary).toHaveTextContent(/ვიდეოს წყარო აკლია/);
+    expect(summary).not.toHaveTextContent(/სუბტიტრ/);
+    expect(items().some((li) => li.textContent?.includes('სუბტიტრ'))).toBe(false);
     await user.click(screen.getByRole('checkbox', { name: /ვიზუალური ინფორმაცია აუდიოშიცაა/ }));
     expect(
       items().find((li) => li.textContent?.includes('აუდიოაღწერის ვერსია'))?.className,

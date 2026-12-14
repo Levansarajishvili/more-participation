@@ -12,9 +12,6 @@ import { AXE, renderAdmin, setupAdmin, signInDirect } from './admin-helpers.jsx'
 /** ფორმატით სწორი, სატესტო id-ები (რეალური ვიდეო არ არის). */
 const ID = 'TestVideo01';
 const AD_ID = 'TestVideoAD';
-const VTT =
-  'WEBVTT\n\n00:00:01.000 --> 00:00:04.000\n[ფრაზა]\n\n00:00:05.000 --> 00:00:09.500\n[ფრაზა 2]\n';
-
 /** @type {import('vitest').MockInstance} */
 let fetchSpy;
 
@@ -122,67 +119,59 @@ describe('F10: ვიდეოს რედაქტორი — YouTube-ის
     expect(adField()).toHaveAccessibleDescription(/ეს მთავარი ვიდეოს ბმულია/);
   });
 
-  it('VTT: დაზიანებული — შეცდომა სტრიქონის ნომრით (არ ინახება); სწორი — cue-ების რაოდენობა, ჩეკლისტი ✓', async () => {
+  it('სუბტიტრისა და ტრანსკრიპტის ველი არ არის: არც ქართულ, არც English ჩანართში; ჩეკლისტში წესი არ არის', async () => {
     const { user } = await openDraftVideo();
-    const fieldset = /** @type {HTMLElement} */ (document.getElementById('f-captions'));
-    const input = /** @type {HTMLInputElement} */ (fieldset.querySelector('input[type="file"]'));
-    await user.upload(
-      input,
-      new File(['WEBVTT\n\n00:00:05,000 --> 00:00:06,000\nა'], 'bad.vtt', { type: 'text/vtt' }),
-    );
-    expect(await within(fieldset).findByText(/სტრიქონი 3/)).toBeInTheDocument();
-    expect(within(fieldset).getByText('ფაილი ჯერ არ არის.')).toBeInTheDocument();
-    expect(checklistItem('ქართული სუბტიტრი')?.className).toContain('mc-rule--fail');
-
-    await user.upload(input, new File([VTT], 'ka.vtt', { type: 'text/vtt' }));
-    expect(
-      await within(fieldset).findByText(
-        /^ფაილი ატვირთულია: 2 სუბტიტრი, ბოლო მთავრდება 00:\d\d-ზე\.$/,
-      ),
-    ).toBeInTheDocument();
-    expect(within(fieldset).queryByText(/სტრიქონი 3/)).toBeNull();
-    expect(checklistItem('ქართული სუბტიტრი')?.className).toContain('mc-rule--ok');
+    expect(document.getElementById('f-captions')).toBeNull();
+    expect(screen.queryByText(/სუბტიტრ/)).toBeNull();
+    expect(checklistItem('სუბტიტრ')).toBe(undefined);
+    expect(document.getElementById('f-transcript')).toBeNull();
+    expect(screen.queryByText(/ტრანსკრიპტ/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'VTT-დან იმპორტი' })).toBeNull();
+    expect(checklistItem('ტრანსკრიპტ')).toBe(undefined);
+    await user.click(screen.getByRole('tab', { name: 'English' }));
+    expect(document.getElementById('f-captions-en')).toBeNull();
+    expect(screen.queryByText(/სუბტიტრ|ტრანსკრიპტ|Transcript|VTT, English/)).toBeNull();
   });
 
-  it('სრული გზა: ბმული + VTT + აუდიოაღწერის ვერსია → ქვეყნდება; სათაური ისევ რედაქტორისაა', async () => {
+  it('სრული გზა: ბმული + აუდიოაღწერის ვერსია → ქვეყნდება სუბტიტრისა და ტრანსკრიპტის გარეშე; სათაური ისევ რედაქტორისაა', async () => {
     const { user, store, id } = await openDraftVideo();
     const title = screen.getByRole('textbox', { name: /^სათაური/ });
     await pasteInto(user, linkField(), `https://www.youtube.com/watch?v=${ID}`);
     await pasteInto(user, adField(), `youtu.be/${AD_ID}`);
-    const input = /** @type {HTMLInputElement} */ (
-      document.querySelector('#f-captions input[type="file"]')
-    );
-    await user.upload(input, new File([VTT], 'ka.vtt', { type: 'text/vtt' }));
-    await screen.findByText(/ფაილი ატვირთულია: 2 სუბტიტრი/);
     await user.click(screen.getByRole('button', { name: 'გამოქვეყნება' }));
     await waitFor(() =>
       expect(store.find('videos', id)?.item).toMatchObject({ status: 'published' }),
     );
-    expect(store.find('videos', id)?.item).toMatchObject({
-      title: title.value,
-      youtube: { id: ID, adId: AD_ID },
-      captions: [expect.objectContaining({ srclang: 'ka', default: true, cues: 2, end: 9.5 })],
-    });
+    const saved = /** @type {any} */ (store.find('videos', id)?.item);
+    expect(saved).toMatchObject({ title: title.value, youtube: { id: ID, adId: AD_ID } });
+    expect(saved).not.toHaveProperty('captions');
+    expect(saved).not.toHaveProperty('transcript');
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it('English ჩანართი: ინგლისური VTT (არასავალდებულო) captions-ში ინახება, translations.en-ში არა', async () => {
-    const { user, store, id } = await openDraftVideo();
-    await user.click(screen.getByRole('tab', { name: 'English' }));
-    const fieldset = /** @type {HTMLElement} */ (document.getElementById('f-captions-en'));
-    expect(fieldset).toHaveTextContent('სუბტიტრები (VTT, English)');
-    expect(fieldset).toHaveTextContent('(არასავალდებულო)');
-    const input = /** @type {HTMLInputElement} */ (fieldset.querySelector('input[type="file"]'));
-    await user.upload(input, new File([VTT], 'en.vtt', { type: 'text/vtt' }));
-    await within(fieldset).findByText(/ფაილი ატვირთულია/);
+  it('ძველი მასალა: შენახული `captions` / `transcript` რედაქტორში არ ჩანს და შენახვისას უცვლელი რჩება', async () => {
+    setAutosaveDelay(60_000);
+    const env = setupAdmin();
+    signInDirect(env.admin, 'editor');
+    const record = /** @type {any} */ (env.store.findBySlug('videos', 'akhali-video-monakhazi'));
+    const legacy = [
+      { kind: 'captions', srclang: 'ka', label: 'ქართული', src: null, default: true, cues: 2 },
+    ];
+    const lines = [{ start: 4, kind: 'speech', speaker: '[სახელი]', text: '[ძველი სტრიქონი]' }];
+    record.item.captions = structuredClone(legacy);
+    record.item.transcript = structuredClone(lines);
+    const { user } = renderAdmin(`/admin/videos/${record.id}`);
+    await screen.findByRole('heading', { level: 2, name: 'გამოქვეყნება' }, { timeout: 8000 });
+    expect(screen.queryByText(/სუბტიტრ|ტრანსკრიპტ/)).toBeNull();
+    expect(screen.queryByDisplayValue('[ძველი სტრიქონი]')).toBeNull();
+    await pasteInto(user, linkField(), ID);
     await user.keyboard('{Control>}s{/Control}');
     await waitFor(() =>
-      expect(store.find('videos', id)?.item).toMatchObject({
-        captions: [expect.objectContaining({ srclang: 'en', kind: 'subtitles', default: false })],
-      }),
+      expect(env.store.find('videos', record.id)?.item).toMatchObject({ youtube: { id: ID } }),
     );
-    const saved = /** @type {any} */ (store.find('videos', id));
-    expect(saved.item.translations?.en?.captions).toBe(undefined);
+    const after = /** @type {any} */ (env.store.find('videos', record.id));
+    expect(after.item.captions).toEqual(legacy);
+    expect(after.item.transcript).toEqual(lines);
   });
 
   it('axe: ვიდეოს რედაქტორი — ბმულით, შეცდომით, გაფრთხილებით', async () => {

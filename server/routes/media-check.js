@@ -6,7 +6,9 @@ import { keyOfSrc } from '../storage/keys.js';
 
 /**
  * გამოქვეყნებისას (`content.js`): ყოველი `/media/` ფაილი რეესტრში უნდა იყოს (`fileMissing`), VTT-ის
- * `cues` / `end` — სერვერის `parseCaptions`-იდან (კლიენტის მნიშვნელობას არ ვენდობით).
+ * `cues` / `end` — სერვერის `parseCaptions`-იდან (კლიენტის მნიშვნელობას არ ვენდობით). ვიდეოს
+ * სუბტიტრების ფუნქცია ამოღებულია (2026-12-14) — VTT-ის ტოტი მხოლოდ ძველ მასალაში დარჩენილ
+ * `captions`-ს ეხება.
  * @param {import('fastify').FastifyInstance} app
  * @param {Record<string, any>} item
  * @returns {Promise<{ item: Record<string, any>, missing: Record<string, { code: string, message: string }> }>}

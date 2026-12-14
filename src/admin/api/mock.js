@@ -157,7 +157,7 @@ export function adminState(store) {
     );
   }
 
-  // მონახაზები ხარვეზებით: alt, სათაურების რიგი, „აქ“-ბმული; ვიდეოს სუბტიტრი / აუდიოაღწერა
+  // მონახაზები ხარვეზებით: alt, სათაურების რიგი, „აქ“-ბმული; ვიდეოს წყარო
   if (!store.findBySlug('articles', 'akhali-statia-monakhazi')) {
     store.insert(
       'articles',
@@ -199,7 +199,6 @@ export function adminState(store) {
         status: 'draft',
         featured: false,
         youtube: { id: '' },
-        captions: [],
       },
       { by: 'u-002' },
     );

@@ -8,30 +8,20 @@ import { nativeSource } from '../sources.js';
  * jsdom-ს `HTMLMediaElement.play()` არ აქვს, ამიტომ ფლეიერის UI (კლავიატურა, ARIA, განლაგება)
  * ამ წყაროთი მოწმდება, native controller კი — ცალკე, ყალბი ელემენტებით.
  *
- * @param {{ duration?: number, currentTime?: number, caption?: string, started?: boolean }} [options]
+ * @param {{ duration?: number, currentTime?: number, started?: boolean }} [options]
  */
-export function createFakeController({
-  duration = 270,
-  currentTime = 0,
-  caption = '[სუბტიტრი: მონაწილის სიტყვები]',
-  started = false,
-} = {}) {
+export function createFakeController({ duration = 270, currentTime = 0, started = false } = {}) {
   /** @type {import('../native-controller.js').PlaybackState} */
   let state = { ...IDLE_STATE, ready: true, duration, currentTime, started };
   /** @type {Set<() => void>} */
   const listeners = new Set();
-  /** @type {Set<(text: string) => void>} */
-  const captionListeners = new Set();
-  let captionsOn = false;
-  let text = caption;
   /** @type {Record<string, unknown[]>} */
-  const calls = { captions: [], sign: [], audioDescription: [], rate: [], seek: [] };
+  const calls = { sign: [], audioDescription: [], rate: [], seek: [] };
   /** @param {Partial<typeof state>} patch */
   const set = (patch) => {
     state = { ...state, ...patch };
     listeners.forEach((listener) => listener());
   };
-  const broadcast = () => captionListeners.forEach((listener) => listener(captionsOn ? text : ''));
 
   return {
     calls,
@@ -40,12 +30,6 @@ export function createFakeController({
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
-    },
-    /** @param {(text: string) => void} listener */
-    onCaption(listener) {
-      captionListeners.add(listener);
-      listener(captionsOn ? text : '');
-      return () => captionListeners.delete(listener);
     },
     async play() {
       set({ paused: false, started: true, ended: false });
@@ -72,23 +56,12 @@ export function createFakeController({
       set({ rate });
     },
     /** @param {boolean} on */
-    setCaptions(on) {
-      calls.captions.push(on);
-      captionsOn = on;
-      broadcast();
-    },
-    /** @param {boolean} on */
     setSignLanguage(on) {
       calls.sign.push(on);
     },
     /** @param {boolean} on */
     setAudioDescription(on) {
       calls.audioDescription.push(on);
-    },
-    /** @param {string} next */
-    emitCaption(next) {
-      text = next;
-      broadcast();
     },
     /** @param {Partial<typeof state>} patch */
     setState: set,
@@ -143,7 +116,6 @@ export function withFiles(video) {
   return {
     ...native,
     sources: [{ src: '/__fixtures/video.webm', type: 'video/webm' }],
-    captions: native.captions.map((track) => ({ ...track, src: '/__fixtures/captions.vtt' })),
     audioDescription: native.audioDescription && {
       ...native.audioDescription,
       src: '/__fixtures/ad.webm',

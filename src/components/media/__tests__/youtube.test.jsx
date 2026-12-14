@@ -33,6 +33,7 @@ const base = createMockData({ now: NOW }).videos[0];
 const video = {
   ...base,
   youtube: { id: ID, adId: AD_ID },
+  // ძველი მასალა: `captions` ბაზაში შეიძლება იდოს — ფლეიერი მას აღარ კითხულობს (ფუნქცია ამოღებულია)
   captions: [
     {
       kind: 'captions',
@@ -167,34 +168,26 @@ describe('F10: YouTube facade', () => {
     act(() => player.ready());
     expect(player.calls.filter(([name]) => name === 'playVideo')).toHaveLength(1);
     expect(await screen.findByRole('button', { name: 'პაუზა' })).toBeInTheDocument();
-    // ჩვენი VTT — same-origin; YouTube-ის API-ს მოთხოვნა (oEmbed / Data API) არ არის
-    expect(fetchSpy).toHaveBeenCalledWith('/media/test-ka.vtt', { credentials: 'same-origin' });
-    expect(fetchSpy.mock.calls.every(([url]) => !/youtube|ytimg/.test(String(url)))).toBe(true);
+    // ქსელი: არც YouTube-ის API (oEmbed / Data API), არც VTT (სუბტიტრების ფუნქცია ამოღებულია)
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it('სუბტიტრი: ზოლში კადრის ქვეშ (iframe-ზე არა), დროს მიჰყვება ±250 ms; CC და C გამორთავს', async () => {
+  it('სუბტიტრი არ არის: ძველი `captions`-იანი მასალაზეც — არც ზოლი, არც CC, VTT არ იტვირთება; C არაფერს ცვლის', async () => {
     const { user, region } = renderPlayer();
     const player = await activate(user);
     act(() => {
       player.time = 1.5;
       player.setState(YT_STATE.PLAYING);
     });
-    const band = /** @type {HTMLElement} */ (region.querySelector('.mc-player__band'));
-    await waitFor(() => expect(band).toHaveTextContent('[პირველი ფრაზა]'), { timeout: 1000 });
-    expect(band.closest('.mc-player__stage')).toBeNull();
-    expect(player.iframe.contains(band)).toBe(false);
-    act(() => {
-      player.time = 5.2;
-    });
-    await waitFor(() => expect(band).toHaveTextContent('[მეორე ფრაზა]'), { timeout: 600 });
-    await user.click(screen.getByRole('button', { name: 'სუბტიტრები' }));
-    expect(region.querySelector('.mc-player__band')).toBeNull();
+    expect(await screen.findByRole('button', { name: 'პაუზა' })).toBeInTheDocument();
+    expect(region.querySelector('.mc-player__band, .mc-player__captions')).toBeNull();
+    expect(screen.queryByRole('button', { name: /სუბტიტრ|CC/ })).toBeNull();
+    expect(screen.queryByText('[პირველი ფრაზა]')).toBeNull();
     region.focus();
     await user.keyboard('c');
-    expect(region.querySelector('.mc-player__band')).not.toBeNull();
-    expect(JSON.parse(localStorage.getItem(PLAYER_STORAGE_KEY) ?? '{}')).toMatchObject({
-      captions: true,
-    });
+    expect(region.querySelector('.mc-player__band')).toBeNull();
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(localStorage.getItem(PLAYER_STORAGE_KEY)).toBeNull();
   });
 
   it('კლავიატურა: facade-ზე K რთავს; შემდეგ K — პაუზა, → +5, M — ხმა, Tab iframe-ში არ შედის', async () => {
@@ -223,21 +216,14 @@ describe('F10: YouTube facade', () => {
     expect(tabbable).not.toContain('IFRAME');
   });
 
-  it('ტრანსკრიპტი: „გადასვლა: 00:04“ → seekTo; მიმდინარე სტრიქონი IFrame API-ის დროით', async () => {
+  it('ტრანსკრიპტი ამოღებულია: facade-ზე და ჩართულ ფლეიერში ღილაკი / პანელი არ არის', async () => {
     const { user } = renderPlayer();
+    expect(screen.queryByRole('button', { name: 'ტრანსკრიპტი' })).toBeNull();
     const player = await activate(user);
     act(() => player.setState(YT_STATE.PLAYING));
-    await user.click(screen.getByRole('button', { name: 'ტრანსკრიპტი' }));
-    await user.click(screen.getByRole('button', { name: 'გადასვლა: 00:04' }));
-    expect(player.calls).toContainEqual(['seekTo', 4]);
-    act(() => {
-      player.time = video.transcript[2].start + 1;
-    });
-    await waitFor(() =>
-      expect(document.querySelector('.mc-transcript__line[aria-current="true"]')).toHaveTextContent(
-        video.transcript[2].text,
-      ),
-    );
+    expect(screen.queryByRole('button', { name: 'ტრანსკრიპტი' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'ტრანსკრიპტი' })).toBeNull();
+    expect(document.querySelector('.mc-transcript')).toBeNull();
   });
 
   it('აუდიოაღწერა: ვერსიის გადართვა იმავე წამზე (დაკვრისას load, პაუზისას cue), aria-pressed, სტატუსი', async () => {
@@ -262,16 +248,13 @@ describe('F10: YouTube facade', () => {
     expect(screen.getByText('აუდიოაღწერა გამორთულია')).toBeInTheDocument();
   });
 
-  it('მიუწვდომელი (onError 150): „ვიდეო ამჟამად მიუწვდომელია“ + ტრანსკრიპტი; iframe იხსნება', async () => {
+  it('მიუწვდომელი (onError 150): „ვიდეო ამჟამად მიუწვდომელია“; iframe იხსნება', async () => {
     const { user } = renderPlayer();
     const player = await activate(user);
     act(() => player.fail(150));
     expect(await screen.findAllByText(/ვიდეო ამჟამად მიუწვდომელია/)).not.toHaveLength(0);
     expect(document.querySelector('iframe')).toBeNull();
-    expect(screen.getByRole('button', { name: 'ტრანსკრიპტი' })).toHaveAttribute(
-      'aria-expanded',
-      'true',
-    );
+    expect(screen.queryByRole('button', { name: 'ტრანსკრიპტი' })).toBeNull();
     expect(screen.getByRole('button', { name: 'ჩართვა' })).toHaveAttribute('aria-disabled', 'true');
   });
 
@@ -307,20 +290,17 @@ describe('F10: YouTube facade', () => {
     expect(play).toHaveAccessibleDescription(/ვიდეოს ბმული მზადდება/);
   });
 
-  it('„ვიზუალური ინფორმაცია აუდიოშიცაა“ ვერსიის გარეშე: ჩიპი aria-disabled + მიზეზი; სუბტიტრის გარეშე — CC aria-disabled', async () => {
-    const subject = { ...video, youtube: { id: ID }, visualInAudio: true, captions: [] };
+  it('„ვიზუალური ინფორმაცია აუდიოშიცაა“ ვერსიის გარეშე: ჩიპი aria-disabled + მიზეზი', async () => {
+    const subject = { ...video, youtube: { id: ID }, visualInAudio: true };
     const { user } = renderPlayer({ subject });
     yt = installFakeYouTube();
     await user.click(startButton(subject.title));
     const chip = screen.getByRole('button', { name: 'აუდიოაღწერა' });
     expect(chip).toHaveAttribute('aria-disabled', 'true');
     expect(chip).toHaveAccessibleDescription(/აუდიოაღწერის ცალკე ვერსია არ სჭირდება/);
-    expect(screen.getByRole('button', { name: 'სუბტიტრები' })).toHaveAccessibleDescription(
-      'სუბტიტრების ფაილი მზადდება.',
-    );
   });
 
-  it('კომპაქტური (390): „მეტში“ ჟესტური ენა არ არის; აუდიოაღწერა, ხმა, ტრანსკრიპტი, სიჩქარე', async () => {
+  it('კომპაქტური (390): „მეტში“ ჟესტური ენა და ტრანსკრიპტი არ არის; აუდიოაღწერა, ხმა, სიჩქარე', async () => {
     const { user } = renderPlayer({ layout: 'compact' });
     await activate(user);
     await user.click(screen.getByRole('button', { name: 'მეტი' }));
@@ -329,6 +309,7 @@ describe('F10: YouTube facade', () => {
     expect(within(panel).getByRole('switch', { name: 'აუდიოაღწერა' })).toBeInTheDocument();
     expect(within(panel).getByRole('switch', { name: 'ხმის გათიშვა' })).toBeInTheDocument();
     expect(within(panel).getByRole('combobox', { name: 'სიჩქარე' })).toBeInTheDocument();
+    expect(within(panel).queryByRole('button', { name: 'ტრანსკრიპტი' })).toBeNull();
   });
 
   it('axe: facade, ჩართული (iframe-ის შიგთავსი გარეა), მიუწვდომელი, ჩანაცვლება', async () => {
@@ -336,7 +317,6 @@ describe('F10: YouTube facade', () => {
     expect(await axe(facade.container, AXE_OPTIONS)).toHaveNoViolations();
     const player = await activate(facade.user);
     act(() => player.setState(YT_STATE.PLAYING));
-    await facade.user.click(screen.getByRole('button', { name: 'ტრანსკრიპტი' }));
     expect(await axe(facade.container, AXE_OPTIONS)).toHaveNoViolations();
     act(() => player.fail(101));
     await screen.findAllByText(/ვიდეო ამჟამად მიუწვდომელია/);
@@ -379,26 +359,14 @@ describe('F10: createYouTubeController (API-ის გარეშე)', () => {
     mount.remove();
   });
 
-  it('youtubeSource: canPlay მხოლოდ ვალიდურ id-ზე; ჟესტური ენა — null; ინგლისურ გვერდზე en VTT', () => {
+  it('youtubeSource: canPlay მხოლოდ ვალიდურ id-ზე; ჟესტური ენა — null; სუბტიტრის ველები აღარ არის', () => {
     expect(youtubeSource.canPlay(video)).toBe(true);
     expect(youtubeSource.canPlay(base)).toBe(false);
-    const withEn = {
-      ...video,
-      captions: [
-        ...video.captions,
-        {
-          kind: 'subtitles',
-          srclang: 'en',
-          label: 'English',
-          src: '/media/en.vtt',
-          default: false,
-        },
-      ],
-    };
-    const ka = youtubeSource.features?.(withEn, 'ka');
-    const en = youtubeSource.features?.(withEn, 'en');
-    expect(ka).toMatchObject({ sign: null, audioDescription: true, captionLang: 'ka' });
-    expect(en?.captionTrack?.src).toBe('/media/en.vtt');
-    expect(youtubeSource.features?.(video, 'en')).toMatchObject({ captionLang: 'ka' });
+    expect(youtubeSource.features?.(video)).toEqual({
+      sign: null,
+      audioDescription: true,
+      adReason: 'missing',
+    });
+    expect(youtubeSource).not.toHaveProperty('captionPlacement');
   });
 });

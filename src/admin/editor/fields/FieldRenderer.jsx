@@ -16,9 +16,8 @@ import { FieldError, FieldHint } from '@/components/ui/fields/Field.jsx';
 import { acceptFor, checkBlob } from '@/content/files.js';
 import { slugify } from '@/content/slug.js';
 import { options as taxonomyOptions } from '@/content/taxonomy.js';
-import { VTT_MAX_BYTES, parseCaptions, parseVtt, summarizeCues } from '@/content/vtt.js';
 import { isYouTubeId, parseYouTube, youtubePoster } from '@/content/youtube.js';
-import { formatDuration, formatFileSize } from '@/i18n/index.js';
+import { formatFileSize } from '@/i18n/index.js';
 
 import { checkMessage, uploadMessage } from '../../components/upload-messages.js';
 import { ta } from '../../i18n/index.js';
@@ -158,8 +157,6 @@ export default function FieldRenderer({ field, path = field.name, ctx }) {
       return <RepeaterField field={field} path={path} ctx={ctx} />;
     case 'youtube':
       return <YouTubeField field={field} path={path} ctx={ctx} />;
-    case 'captions':
-      return <CaptionsField field={field} path={path} ctx={ctx} />;
     default:
       return null;
   }
@@ -433,8 +430,8 @@ function ImageField({ field, path, ctx }) {
 
 /**
  * ფაილი (`accept`): PDF — სათაური, ენა, „PDF/UA დადასტურებულია“; VTT / აუდიო / ვიდეო — ბილიკი.
- * `template` — ატვირთვისას ობიექტის საწყისი ველები; `[0]`-ით დამთავრებული გზა (captions[0]) —
- * წაშლისას მასივი ცარიელდება.
+ * `template` — ატვირთვისას ობიექტის საწყისი ველები; `[0]`-ით დამთავრებული გზა — წაშლისას მასივი
+ * ცარიელდება.
  * @param {{ field: FieldSchema, path: string, ctx: FieldContext }} props
  */
 function FileField({ field, path, ctx }) {
@@ -723,140 +720,6 @@ function YouTubeField({ field, path, ctx }) {
   );
 }
 
-/* ─── F10: სუბტიტრი (ჩვენი VTT) ───────────────────────────────────────── */
-
-/**
- * WebVTT-ის ატვირთვა ერთ ენაზე (`srclang`). ფაილი ჯერ მოწმდება (`parseCaptions`) — დაზიანებული,
- * დაულაგებელი ან ცარიელი არ ინახება და შეცდომა სტრიქონის ნომრით ჩანს; სწორზე ბილიკს ემატება
- * `cues` და `end` (ჩეკლისტი: ცარიელი არ არის, ვიდეოზე გრძელი არ არის). ქართული ნაგულისხმევია.
- * @param {{ field: FieldSchema, path: string, ctx: FieldContext }} props
- */
-function CaptionsField({ field, path, ctx }) {
-  const srclang = field.srclang ?? 'ka';
-  const tracks = /** @type {import('@/content/model.js').CaptionTrack[]} */ (
-    getIn(ctx.values, path) ?? []
-  );
-  const track = tracks.find((item) => item.srclang === srclang) ?? null;
-  const inputRef = useRef(/** @type {HTMLInputElement | null} */ (null));
-  const [status, setStatus] = useState('');
-  const [problem, setProblem] = useState(/** @type {string | null} */ (null));
-  const [busy, setBusy] = useState(false);
-  const id = fieldId(srclang === 'ka' ? path : `${path}-${srclang}`);
-  const label = ta(field.label);
-
-  /** @param {File | undefined} file */
-  async function take(file) {
-    if (!file) return;
-    setProblem(null);
-    if (!/\.vtt$/i.test(file.name) && file.type !== 'text/vtt') {
-      setProblem(ta('editor.captions.errors.type'));
-      return;
-    }
-    if (file.size > VTT_MAX_BYTES) {
-      setProblem(ta('editor.captions.errors.size', { max: formatFileSize(VTT_MAX_BYTES) }));
-      return;
-    }
-    setBusy(true);
-    try {
-      const result = parseCaptions(await file.text());
-      if (!result.ok) {
-        setProblem(ta(`editor.captions.errors.${result.code}`, { line: result.line }));
-        return;
-      }
-      const src = await ctx.upload(file);
-      /** @type {import('@/content/model.js').CaptionTrack} */
-      const next = {
-        kind: srclang === 'ka' ? 'captions' : 'subtitles',
-        srclang,
-        label: srclang === 'ka' ? 'ქართული' : 'English',
-        src,
-        default: srclang === 'ka',
-        ...summarizeCues(result.cues),
-      };
-      ctx.setValue(path, [...tracks.filter((item) => item.srclang !== srclang), next]);
-      setStatus(ta('editor.captions.uploaded', { name: file.name, cues: result.cues.length }));
-    } catch (error) {
-      // B5: სერვერი VTT-ს თავიდან ამოწმებს (`parseCaptions`, ტიპი შიგთავსით) — უარი ველთან ჩანს
-      setProblem(ta('library.uploadFailed', { message: uploadMessage(error) }));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  const error = problem ?? (srclang === 'ka' ? ctx.errorFor(path) : null);
-  const hintId = `${id}-hint`;
-  const errorId = `${id}-error`;
-  return (
-    <fieldset
-      id={id}
-      className="mc-fieldset mc-file-field"
-      tabIndex={-1}
-      aria-describedby={
-        [field.hint && hintId, error && errorId].filter(Boolean).join(' ') || undefined
-      }
-    >
-      <legend className="mc-label">
-        {label}{' '}
-        <span className="mc-label__optional">
-          ({ta(field.required ? 'editor.required' : 'editor.optional')})
-        </span>
-      </legend>
-      {field.hint && <FieldHint id={hintId}>{ta(field.hint)}</FieldHint>}
-      <p className="mc-file-field__state">
-        {track
-          ? ta('editor.captions.attached', {
-              cues: track.cues ?? '—',
-              end: typeof track.end === 'number' ? formatDuration(track.end) : '—',
-            })
-          : ta('editor.file.none')}
-      </p>
-      <div className="mc-image-field__actions">
-        <input
-          ref={inputRef}
-          type="file"
-          accept=".vtt,text/vtt"
-          className="sr-only"
-          tabIndex={-1}
-          aria-hidden="true"
-          onChange={(event) => {
-            take(event.target.files?.[0]);
-            event.target.value = '';
-          }}
-        />
-        <Button
-          variant="secondary"
-          size="sm"
-          icon="captions"
-          loading={busy}
-          onClick={() => inputRef.current?.click()}
-        >
-          {track ? ta('editor.file.replace') : ta('editor.file.upload')}
-          <span className="sr-only">: {label}</span>
-        </Button>
-        {track && (
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => {
-              ctx.setValue(
-                path,
-                tracks.filter((item) => item.srclang !== srclang),
-              );
-              setProblem(null);
-              setStatus(ta('editor.file.removed'));
-            }}
-          >
-            {ta('editor.file.remove')}
-            <span className="sr-only">: {label}</span>
-          </Button>
-        )}
-      </div>
-      {error && <FieldError id={errorId}>{error}</FieldError>}
-      <LiveRegion>{status}</LiveRegion>
-    </fieldset>
-  );
-}
-
 /* ─── თარიღი / დრო / ხანგრძლივობა ────────────────────────────────────── */
 
 /**
@@ -951,9 +814,9 @@ function DurationField({ field, path, ctx }) {
 /* ─── repeater ─────────────────────────────────────────────────────────── */
 
 /**
- * სია (სლაიდები, გუნდი, ტრანსკრიპტი…): ყოველი ელემენტი — `<fieldset>` სათაურით; გადალაგება
+ * სია (სლაიდები, გუნდი…): ყოველი ელემენტი — `<fieldset>` სათაურით; გადალაგება
  * ღილაკებით „ზემოთ / ქვემოთ“ (გადათრევის გარეშე, 2.5.7), ფოკუსი გადატანილ ელემენტს მიჰყვება;
- * ცვლილება `role="status"`-ით ცხადდება. `importVtt` — ტრანსკრიპტის შევსება VTT ფაილიდან.
+ * ცვლილება `role="status"`-ით ცხადდება.
  * @param {{ field: FieldSchema, path: string, ctx: FieldContext }} props
  */
 function RepeaterField({ field, path, ctx }) {
@@ -961,7 +824,6 @@ function RepeaterField({ field, path, ctx }) {
   const [status, setStatus] = useState('');
   const pendingFocus = useRef(/** @type {{ index: number, action: string } | null} */ (null));
   const listRef = useRef(/** @type {HTMLOListElement | null} */ (null));
-  const vttRef = useRef(/** @type {HTMLInputElement | null} */ (null));
   const id = fieldId(path);
   const itemLabel = (/** @type {number} */ i) =>
     ta(field.itemLabel ?? 'editor.repeater.item', { n: i + 1 });
@@ -1073,33 +935,6 @@ function RepeaterField({ field, path, ctx }) {
         >
           {ta(field.addLabel ?? 'editor.repeater.add')}
         </Button>
-        {field.importVtt && (
-          <>
-            <input
-              ref={vttRef}
-              type="file"
-              accept=".vtt,text/vtt"
-              className="sr-only"
-              tabIndex={-1}
-              aria-hidden="true"
-              onChange={async (event) => {
-                const file = event.target.files?.[0];
-                if (!file) return;
-                const lines = parseVtt(await file.text());
-                ctx.setValue(path, lines);
-                setStatus(ta('editor.repeater.imported', { count: lines.length }));
-              }}
-            />
-            <Button
-              variant="secondary"
-              size="sm"
-              icon="transcript"
-              onClick={() => vttRef.current?.click()}
-            >
-              {ta('editor.repeater.importVtt')}
-            </Button>
-          </>
-        )}
       </div>
       <LiveRegion>{status}</LiveRegion>
     </fieldset>
