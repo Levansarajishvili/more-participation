@@ -209,13 +209,18 @@ describe('ჰედერი 390 (compact)', () => {
       document.getElementById(burger.getAttribute('aria-controls') ?? '')
     );
     await user.click(within(panel).getByRole('link', { name: 'სიახლეები' }));
-    const heading = await screen.findByRole('heading', { level: 1, name: 'სიახლეები' });
+    // /news lazy chunk-ია: სრული გაშვებისას (ყველა worker დაკავებულია) პირველ იმპორტს 1 წმ არ ყოფნის
+    const heading = await screen.findByRole(
+      'heading',
+      { level: 1, name: 'სიახლეები' },
+      { timeout: 8000 },
+    );
     await waitFor(() => expect(heading).toHaveFocus());
     expect(router.state.location.pathname).toBe('/news');
     expect(screen.getByRole('button', { name: 'მენიუ' })).toHaveAttribute('aria-expanded', 'false');
     expect(document.title).toBe('სიახლეები — მეტი ჩართულობა');
     expect(heading).toHaveAttribute('tabindex', '-1');
-  });
+  }, 20_000);
 
   it('axe: გახსნილი ჰამბურგერ-პანელი', async () => {
     const { container, user } = await renderApp('/contact');

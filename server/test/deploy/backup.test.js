@@ -82,7 +82,9 @@ describe('backup / restore', () => {
     expect(counts.content).toBe(58);
     expect(counts.users).toBe(1);
     expect(Object.keys(counts)).not.toContain('sessions');
-    expect((await stat(file)).mode & 0o777).toBe(0o600);
+    // Windows-ზე POSIX-ის უფლების ბიტები არ არსებობს (`mode` იგნორირდება, stat ყოველთვის 0666-ს
+    // აბრუნებს) — 0600 მხოლოდ იქ მოწმდება, სადაც ფაილური სისტემა მას ინახავს (Linux, macOS)
+    if (process.platform !== 'win32') expect((await stat(file)).mode & 0o777).toBe(0o600);
     await expect(exportDatabase(source.db, file)).rejects.toMatchObject({ code: 'EEXIST' });
 
     const target = await freshDatabase('backup_dst', { migrate: false });

@@ -94,5 +94,7 @@ export default defineConfig(({ command, mode }) => ({
     setupFiles: ['./src/test/setup.js'],
     include: ['src/**/*.test.{js,jsx}'],
     restoreMocks: true,
+    // დატვირთულ მანქანაზე (48 ფაილი პარალელურად) 5 წმ არ ყოფნის; > asyncUtilTimeout (src/test/setup.js)
+    testTimeout: 15_000,
   },
 }));

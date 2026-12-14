@@ -1,11 +1,16 @@
 import '@testing-library/jest-dom/vitest';
 
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { afterEach, expect } from 'vitest';
 import * as axeMatchers from 'vitest-axe/matchers';
 
 // vitest-axe/extend-expect საკუთარ vitest-ის ასლს აფართოებს — matcher-ს პროექტის expect-ზე ვრთავთ.
 expect.extend(axeMatchers);
+
+// findBy* / waitFor-ის ნაგულისხმევი 1000ms სრულ გაშვებაზე (ყველა worker დაკავებულია) lazy chunk-ის
+// პირველ იმპორტს არ ყოფნის — ტესტი შემთხვევით ვარდებოდა. ზღვარი მხოლოდ ჩავარდნას ანელებს;
+// `testTimeout` (vite.config.js) მასზე დიდია, რომ შეცდომა Testing Library-ის ტექსტით მოვიდეს.
+configure({ asyncUtilTimeout: 4000 });
 
 afterEach(() => {
   cleanup();

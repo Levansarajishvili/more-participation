@@ -12,6 +12,14 @@ import { FAKE_PRODUCTION_ENV } from './helpers.js';
 
 const ENTRY = fileURLToPath(new URL('../index.js', import.meta.url));
 
+/**
+ * Windows-ზე POSIX სიგნალი არ არსებობს: `child.kill('SIGTERM' | 'SIGINT')` პროცესს მაშინვე წყვეტს
+ * (Node-ის დოკუმენტაცია) — `main.js`-ის handler არ ეშვება, exit code `null`-ია და „shutting down“ ლოგში
+ * არ იწერება. მოწესრიგებული გაჩერება მხოლოდ იქ მოწმდება, სადაც სიგნალი პროცესამდე აღწევს (Linux —
+ * Render, CI; macOS); Windows-ზე ტესტის დანარჩენი ნაწილი (გაშვება, ბაზა, პასუხები, ლოგი) იგივეა.
+ */
+const SIGNALS = process.platform !== 'win32';
+
 /** @returns {Promise<number>} */
 function freePort() {
   return new Promise((resolve, reject) => {
@@ -41,6 +49,14 @@ function start(env) {
     child,
     exited: /** @type {Promise<number | null>} */ (exited),
     output: () => ({ stdout, stderr }),
+    /**
+     * სიგნალი → გასვლა: კოდი 0 (handler-მა კავშირები დახურა); Windows-ზე — მხოლოდ ის, რომ პროცესი გაჩერდა.
+     * @param {'SIGTERM' | 'SIGINT'} signal
+     */
+    stop: async (signal) => {
+      child.kill(signal);
+      expect(await exited).toBe(SIGNALS ? 0 : null);
+    },
     /** @param {RegExp} pattern @param {number} [ms] */
     waitFor: async (pattern, ms = 60_000) => {
       const until = Date.now() + ms;
@@ -77,12 +93,11 @@ describe('node server/index.js', () => {
     expect(home.headers.get('content-security-policy')).toMatch(/script-src 'self' 'sha256-/);
     expect(await home.text()).toContain('<div id="root"></div>');
     expect(server.output().stdout).toMatch(/"event":"startup".*"site":true/);
-    server.child.kill('SIGTERM');
-    expect(await server.exited).toBe(0);
+    await server.stop('SIGTERM');
     const { stdout, stderr } = server.output();
     expect(stderr).toBe('');
     expect(stdout).not.toContain(uri);
-    expect(stdout).toMatch(/"msg":"shutting down"/);
+    if (SIGNALS) expect(stdout).toMatch(/"msg":"shutting down"/);
     for (const line of stdout.trim().split('\n')) expect(() => JSON.parse(line)).not.toThrow();
   });
 
@@ -113,8 +128,7 @@ describe('node server/index.js', () => {
     });
     expect(login.status).toBe(200);
     expect((await login.json()).user.role).toBe('admin');
-    server.child.kill('SIGINT');
-    expect(await server.exited).toBe(0);
+    await server.stop('SIGINT');
     const { stdout, stderr } = server.output();
     expect(stdout + stderr).not.toContain(password);
     expect(stdout + stderr).not.toContain('dev-admin@example.org');
@@ -155,8 +169,7 @@ describe('node server/index.js', () => {
     expect(server.output().stdout).toMatch(/"event":"migrate","changes":\d+,"basePages":7/);
     const settings = await fetch(`http://127.0.0.1:${port}/api/v1/settings`);
     expect(settings.status).toBe(200);
-    server.child.kill('SIGTERM');
-    expect(await server.exited).toBe(0);
+    await server.stop('SIGTERM');
   }, 60_000);
 
   it('B7: build-ის გარეშე (SITE_DIR-ში index.html არ არის) → exit 1, ახსნით', async () => {

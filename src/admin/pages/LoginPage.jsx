@@ -53,7 +53,11 @@ export default function LoginPage() {
     document.title = ta('meta.title', { title });
   }, [title]);
 
-  if (status === 'authenticated') return <Navigate replace to={next} />;
+  // `state` იგივეა, რაც ფორმის `navigate(next, …)`-ში: შესვლის შემდეგ ეს გადამისამართება და ფორმის
+  // navigate ერთმანეთს ეჯიბრება — რომელიც არ უნდა დარჩეს ბოლო, ფოკუსი ახალი ეკრანის h1-ზე გადადის
+  if (status === 'authenticated') {
+    return <Navigate replace to={next} state={{ focus: 'heading' }} />;
+  }
 
   /** @param {AuthTab} id */
   function selectTab(id) {

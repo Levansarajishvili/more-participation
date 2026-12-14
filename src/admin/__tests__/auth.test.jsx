@@ -45,6 +45,20 @@ describe('შესვლა / რეგისტრაცია (AdminAuth)', (
     // პირველი ტესტი ცივ lazy chunk-ებს ტვირთავს — 42 ფაილის პარალელურ გაშვებაზე 5 წმ არ ჰყოფნის
   }, 20_000);
 
+  it('სესიით /admin/login?next=… → გადამისამართება, ფოკუსი h1-ზე (იგივე გზა, რაც შესვლის შემდეგ)', async () => {
+    const { admin } = setupAdmin();
+    signInDirect(admin);
+    const { router } = renderAdmin('/admin/login?next=%2Fadmin%2Farticles%3Fstatus%3Ddraft');
+    const h1 = await screen.findByRole(
+      'heading',
+      { level: 1, name: 'სტატიები' },
+      { timeout: 8000 },
+    );
+    expect(router.state.location.pathname).toBe('/admin/articles');
+    expect(router.state.location.search).toBe('?status=draft');
+    await waitFor(() => expect(h1).toHaveFocus());
+  }, 20_000);
+
   it('ჩანართები: ← → Home End, roving tabindex, aria-controls, URL-ში', async () => {
     setupAdmin();
     const { router, user } = renderAdmin('/admin/login');

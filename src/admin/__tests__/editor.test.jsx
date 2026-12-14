@@ -271,8 +271,14 @@ describe('რედაქტორი: შენახვა', () => {
       delay: 30,
     });
     await user.type(screen.getByRole('textbox', { name: /^სათაური/ }), ' V2');
-    await waitFor(async () => expect((await admin.content.versions(id)).length).toBeGreaterThan(1));
-    const restore = await screen.findByRole('button', { name: /^აღდგენა: / });
+    // ავტოშენახვა (30ms) დატვირთულ მანქანაზე კლავიშებს შორისაც ეშვება — ვერსიების რაოდენობა ფიქსირებული
+    // არ არის: ველოდებით ბოლო შენახვას და ვაღდგენთ ყველაზე ძველს (სია ახლიდან ძველისკენაა)
+    await waitFor(async () =>
+      expect((await admin.content.get(id)).item.title).toBe('[სტატიის სათაური — მონახაზი] V2'),
+    );
+    const restore = /** @type {HTMLElement} */ (
+      (await screen.findAllByRole('button', { name: /^აღდგენა: / })).at(-1)
+    );
     await user.click(restore);
     const dialog = screen.getByRole('dialog', { name: 'ვერსიის აღდგენა' });
     await user.click(within(dialog).getByRole('button', { name: 'აღდგენა' }));
@@ -360,5 +366,6 @@ describe('ბიბლიოთეკა, მომხმარებლებ�
     expect(await screen.findByText(/პარამეტრები შეინახა/)).toBeInTheDocument();
     expect((await pub.getSettings()).contacts.phone).toBe('+995 555 00 00 00');
     expect(await axe(container, AXE)).toHaveNoViolations();
-  });
+    // დიდი ფორმა + 17 კლავიში + axe: სრული გაშვებისას (ყველა worker დაკავებულია) 5 წმ არ ყოფნის
+  }, 20_000);
 });
